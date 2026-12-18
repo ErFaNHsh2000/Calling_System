@@ -36,14 +36,22 @@ export async function authenticate(request: Request, response: Response, next: N
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const [rows] = await database.execute<SessionRow[]>(
       `SELECT s.id, s.user_id, u.username, u.display_name,
-              r.code AS role_code, usp.service_point_id
+              r.code AS role_code, s.service_point_id
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id
        LEFT JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN roles r ON r.id = ur.role_id
-       LEFT JOIN user_service_points usp ON usp.user_id = u.id
+       LEFT JOIN user_service_points usp
+         ON usp.user_id = u.id AND usp.service_point_id = s.service_point_id
+       LEFT JOIN service_points sp
+         ON sp.id = s.service_point_id AND sp.is_active = 1
+       LEFT JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
+       LEFT JOIN service_stages ss ON ss.id = sp.stage_id AND ss.is_active = 1
        WHERE s.id = ? AND s.token_hash = ? AND s.revoked_at IS NULL
-         AND s.expires_at > CURRENT_TIMESTAMP(3) AND u.is_active = 1`,
+         AND s.expires_at > CURRENT_TIMESTAMP(3) AND u.is_active = 1
+         AND (s.service_point_id IS NULL OR
+              (usp.service_point_id IS NOT NULL AND sp.id IS NOT NULL
+               AND d.id IS NOT NULL AND ss.id IS NOT NULL))`,
       [payload.sid, tokenHash]
     );
 
@@ -58,7 +66,7 @@ export async function authenticate(request: Request, response: Response, next: N
       username: first.username,
       displayName: first.display_name,
       roles: [...new Set(rows.flatMap((row) => row.role_code ? [row.role_code] : []))],
-      servicePointIds: [...new Set(rows.flatMap((row) => row.service_point_id === null ? [] : [row.service_point_id]))]
+      servicePointIds: first.service_point_id === null ? [] : [first.service_point_id]
     };
     request.authSessionId = first.id;
     next();
