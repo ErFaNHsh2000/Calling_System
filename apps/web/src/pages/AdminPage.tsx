@@ -32,9 +32,9 @@ export default function AdminPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [showCreateDepartment, setShowCreateDepartment] = useState(false);
-  const [newDepartment, setNewDepartment] = useState({ code: "", name: "", description: "", stageCode: "reception", stageName: "پذیرش", displayOrder: "0" });
-  const [stageDrafts, setStageDrafts] = useState<Record<number, { code: string; name: string; stageOrder: string }>>({});
-  const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; code: string; name: string; pointType: "reception" | "room" | "other" }>>({});
+  const [newDepartment, setNewDepartment] = useState({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
+  const [stageDrafts, setStageDrafts] = useState<Record<number, { name: string }>>({});
+  const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string; pointType: "reception" | "room" | "other" }>>({});
   const [saving, setSaving] = useState(false);
   const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, { name: string; description: string }>>({});
 
@@ -115,13 +115,12 @@ export default function AdminPage() {
     event.preventDefault();
     await mutate(async () => {
       await request("/api/admin/departments", "POST", {
-        code: newDepartment.code.trim().toLowerCase(),
         name: newDepartment.name.trim(),
         description: newDepartment.description.trim() || null,
         displayOrder: Number(newDepartment.displayOrder) || 0,
-        stages: [{ code: newDepartment.stageCode.trim().toLowerCase(), name: newDepartment.stageName.trim(), stageOrder: 1 }]
+        stages: [{ name: newDepartment.stageName.trim(), stageOrder: 1 }]
       });
-      setNewDepartment({ code: "", name: "", description: "", stageCode: "reception", stageName: "پذیرش", displayOrder: "0" });
+      setNewDepartment({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
       setShowCreateDepartment(false);
     });
   }
@@ -141,31 +140,29 @@ export default function AdminPage() {
 
   async function addStage(department: Department) {
     const draft = stageDrafts[department.id];
-    if (!draft?.code.trim() || !draft.name.trim()) {
-      setError("کد و نام مرحله را وارد کنید.");
+    if (!draft?.name.trim()) {
+      setError("نام مرحله را وارد کنید.");
       return;
     }
     await mutate(async () => {
       await request(`/api/admin/departments/${department.id}/stages`, "POST", {
-        code: draft.code.trim().toLowerCase(), name: draft.name.trim(),
-        stageOrder: Number(draft.stageOrder) || department.stages.length + 1
+        name: draft.name.trim()
       });
-      setStageDrafts((current) => ({ ...current, [department.id]: { code: "", name: "", stageOrder: String(department.stages.length + 2) } }));
+      setStageDrafts((current) => ({ ...current, [department.id]: { name: "" } }));
     });
   }
 
   async function addServicePoint(department: Department) {
     const draft = pointDrafts[department.id];
-    if (!draft?.stageId || !draft.code.trim() || !draft.name.trim()) {
-      setError("مرحله، کد و نام محل خدمت را مشخص کنید.");
+    if (!draft?.stageId || !draft.name.trim()) {
+      setError("مرحله و نام محل خدمت را مشخص کنید.");
       return;
     }
     await mutate(async () => {
       await request(`/api/admin/departments/${department.id}/service-points`, "POST", {
-        stageId: Number(draft.stageId), code: draft.code.trim().toLowerCase(),
-        name: draft.name.trim(), pointType: draft.pointType, displayOrder: 0
+        stageId: Number(draft.stageId), name: draft.name.trim(), pointType: draft.pointType, displayOrder: 0
       });
-      setPointDrafts((current) => ({ ...current, [department.id]: { ...draft, code: "", name: "" } }));
+      setPointDrafts((current) => ({ ...current, [department.id]: { ...draft, name: "" } }));
     });
   }
 
@@ -336,10 +333,8 @@ export default function AdminPage() {
               <form className="admin-form-card" onSubmit={createDepartment}>
                 <h3>تعریف بخش جدید</h3>
                 <div className="admin-form-grid">
-                  <label>کد یکتا (انگلیسی)<input required pattern="[a-z0-9][a-z0-9-]*" value={newDepartment.code} onChange={(e) => setNewDepartment({ ...newDepartment, code: e.target.value })} placeholder="مثلاً cardiology" /></label>
                   <label>نام بخش<input required value={newDepartment.name} onChange={(e) => setNewDepartment({ ...newDepartment, name: e.target.value })} placeholder="مثلاً قلب و عروق" /></label>
                   <label className="wide">توضیحات (اختیاری)<input value={newDepartment.description} onChange={(e) => setNewDepartment({ ...newDepartment, description: e.target.value })} /></label>
-                  <label>کد مرحله اول<input required value={newDepartment.stageCode} onChange={(e) => setNewDepartment({ ...newDepartment, stageCode: e.target.value })} /></label>
                   <label>عنوان مرحله اول<input required value={newDepartment.stageName} onChange={(e) => setNewDepartment({ ...newDepartment, stageName: e.target.value })} /></label>
                   <label>ترتیب نمایش<input type="number" min="0" value={newDepartment.displayOrder} onChange={(e) => setNewDepartment({ ...newDepartment, displayOrder: e.target.value })} /></label>
                 </div>
@@ -386,7 +381,7 @@ export default function AdminPage() {
                   </form>
                   <form onSubmit={(e) => { e.preventDefault(); void addServicePoint(department); }}>
                     <h4>افزودن محل خدمت</h4>
-                    <select aria-label="مرحله محل خدمت" value={pointDrafts[department.id]?.stageId ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: e.target.value, code: v[department.id]?.code ?? "", name: v[department.id]?.name ?? "", pointType: v[department.id]?.pointType ?? "reception" } }))}>
+                    <select aria-label="مرحله محل خدمت" value={pointDrafts[department.id]?.stageId ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: e.target.value, name: v[department.id]?.name ?? "", pointType: v[department.id]?.pointType ?? "reception" } }))}>
                       <option value="">انتخاب مرحله</option>
                       {department.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
                     </select>
