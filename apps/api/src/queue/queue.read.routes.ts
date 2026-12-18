@@ -174,8 +174,8 @@ router.get(
   }
 );
 
-// Public snapshot for the clinic hall display. It exposes queue numbers and
-// service-point labels only; no patient identity or staff account information.
+// Public snapshot for the clinic hall display. Queue cards are grouped dynamically;
+ // active calls retain the exact service-point destination for voice announcements.
 router.get("/public/display", async (_request, response) => {
   const [settingsRows] = await database.execute<DisplaySettingsRow[]>(
     "SELECT show_clock, show_waiting_queues, voice_announcements_enabled, voice_volume FROM display_settings WHERE id = 1"
@@ -194,45 +194,78 @@ router.get("/public/display", async (_request, response) => {
     return;
   }
 
-  const [rows] = await database.execute<DisplayRow[]>(
+  const [callRows] = await database.execute<DisplayRow[]>(
     `SELECT d.id AS department_id, d.code AS department_code,
             d.name AS department_name,
             ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name,
             sp.id AS service_point_id, sp.name AS service_point_name,
-            t.id AS ticket_id, t.stage_ticket_number,
-            (
-              SELECT COUNT(*)
-              FROM tickets waiting
-              WHERE waiting.service_day_id = tday.service_day_id
-                AND waiting.department_id = d.id
-                AND waiting.current_stage_id = ss.id
-                AND waiting.status = 'waiting'
-            ) AS waiting_count
+            t.id AS ticket_id, t.stage_ticket_number
      FROM service_points sp
      JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
      JOIN service_stages ss ON ss.id = sp.stage_id AND ss.is_active = 1
-     JOIN (SELECT ? AS service_day_id) tday
+     JOIN display_groups dg ON dg.id = ss.display_group_id AND dg.is_active = 1
      LEFT JOIN tickets t
        ON t.assigned_service_point_id = sp.id
        AND t.status = 'in_service'
-       AND t.service_day_id = tday.service_day_id
+       AND t.service_day_id = ?
      WHERE sp.is_active = 1
-     ORDER BY d.display_order, ss.stage_order, sp.display_order, sp.id`,
+     ORDER BY dg.display_order, d.display_order, ss.stage_order, sp.display_order, sp.id`,
     [serviceDay.id]
   );
 
-  const calls = rows.filter((row) => row.ticket_id !== null).map((row) => ({
+  const calls = callRows.filter((row) => row.ticket_id !== null).map((row) => ({
     ticketId: row.ticket_id,
     department: { id: row.department_id, code: row.department_code, name: row.department_name },
     stage: { id: row.stage_id, code: row.stage_code, name: row.stage_name },
     servicePoint: { id: row.service_point_id, name: row.service_point_name },
     stageTicketNumber: row.stage_ticket_number
   }));
-  const queues = rows.map((row) => ({
-    department: { id: row.department_id, code: row.department_code, name: row.department_name },
-    stage: { id: row.stage_id, code: row.stage_code, name: row.stage_name },
-    servicePoint: { id: row.service_point_id, name: row.service_point_name },
-    waitingCount: Number(row.waiting_count)
+
+  const [queueRows] = await database.execute<RowDataPacket[]>(
+    `SELECT dg.id AS group_id, dg.name AS group_name, dg.display_order,
+            COUNT(t.id) AS waiting_count
+     FROM display_groups dg
+     JOIN service_stages ss ON ss.display_group_id = dg.id AND ss.is_active = 1
+     JOIN departments d ON d.id = ss.department_id AND d.is_active = 1
+     JOIN service_points sp ON sp.stage_id = ss.id AND sp.is_active = 1
+     LEFT JOIN tickets t
+       ON t.service_day_id = ? AND t.department_id = d.id
+       AND t.current_stage_id = ss.id AND t.status = 'waiting'
+     WHERE dg.is_active = 1
+     GROUP BY dg.id, dg.name, dg.display_order
+     ORDER BY dg.display_order, dg.id`,
+    [serviceDay.id]
+  );
+
+  const [nextRows] = await database.execute<RowDataPacket[]>(
+    `SELECT dg.id AS group_id, t.stage_ticket_number,
+            d.name AS department_name, ss.name AS stage_name,
+            ss.stage_order, d.display_order
+     FROM tickets t
+     JOIN departments d ON d.id = t.department_id AND d.is_active = 1
+     JOIN service_stages ss ON ss.id = t.current_stage_id AND ss.is_active = 1
+     JOIN display_groups dg ON dg.id = ss.display_group_id AND dg.is_active = 1
+     WHERE t.service_day_id = ? AND t.status = 'waiting'
+       AND EXISTS (SELECT 1 FROM service_points sp WHERE sp.stage_id = ss.id AND sp.is_active = 1)
+     ORDER BY dg.display_order, d.display_order, ss.stage_order, t.stage_ticket_number, t.id
+     LIMIT 60`,
+    [serviceDay.id]
+  );
+
+  const nextByGroup = new Map<number, Array<{ stageTicketNumber: number; departmentName: string; stageName: string }>>();
+  for (const row of nextRows) {
+    const list = nextByGroup.get(Number(row.group_id)) ?? [];
+    if (list.length < 8) list.push({
+      stageTicketNumber: Number(row.stage_ticket_number),
+      departmentName: String(row.department_name),
+      stageName: String(row.stage_name)
+    });
+    nextByGroup.set(Number(row.group_id), list);
+  }
+  const queues = queueRows.map((row) => ({
+    group: { id: Number(row.group_id), name: String(row.group_name) },
+    waitingCount: Number(row.waiting_count),
+    nextNumbers: nextByGroup.get(Number(row.group_id)) ?? []
   }));
 
   response.json({
