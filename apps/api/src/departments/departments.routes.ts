@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
@@ -22,20 +23,20 @@ const router = Router();
 router.use(authenticate, requireRoles("admin"));
 
 const codeSchema = z.string().trim().min(2).max(50).regex(/^[a-z0-9][a-z0-9-]*$/);
+const generatedCode = (prefix: string) => `${prefix}-${randomUUID()}`;
 const stageSchema = z.object({
-  code: codeSchema,
+  code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
-  stageOrder: z.number().int().min(1).max(100)
+  stageOrder: z.number().int().min(1).max(100).optional()
 }).strict();
 const createDepartmentSchema = z.object({
-  code: codeSchema,
+  code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).nullable().optional(),
   displayOrder: z.number().int().min(0).max(10000).default(0),
   stages: z.array(stageSchema).min(1).max(20)
 }).strict().refine((value) =>
-  new Set(value.stages.map((stage) => stage.code)).size === value.stages.length
-  && new Set(value.stages.map((stage) => stage.stageOrder)).size === value.stages.length,
+  new Set(value.stages.map((stage) => stage.stageOrder).filter((order) => order !== undefined)).size === value.stages.filter((stage) => stage.stageOrder !== undefined).length,
   { message: "Stage codes and stage orders must be unique within a department." }
 );
 const updateDepartmentSchema = z.object({
@@ -47,7 +48,7 @@ const updateDepartmentSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0);
 const createPointSchema = z.object({
   stageId: z.number().int().positive(),
-  code: codeSchema,
+  code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
   pointType: z.enum(["reception", "room", "other"]).default("reception"),
   displayOrder: z.number().int().min(0).max(10000).default(0)
@@ -136,13 +137,13 @@ router.post("/", async (request, response) => {
     await connection.beginTransaction();
     const [insert] = await connection.execute<ResultSetHeader>(
       "INSERT INTO departments (code, name, description, display_order) VALUES (?, ?, ?, ?)",
-      [input.data.code, input.data.name, input.data.description ?? null, input.data.displayOrder]
+      [input.data.code ?? generatedCode("department"), input.data.name, input.data.description ?? null, input.data.displayOrder]
     );
     const departmentId = insert.insertId;
     for (const stage of input.data.stages) {
       await connection.execute(
         "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
-        [departmentId, stage.code, stage.name, stage.stageOrder]
+        [departmentId, stage.code ?? generatedCode("stage"), stage.name, stage.stageOrder ?? 1]
       );
     }
     await connection.execute(
@@ -226,7 +227,7 @@ router.post("/:departmentId/stages", async (request, response) => {
   try {
     const [insert] = await database.execute<ResultSetHeader>(
       "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
-      [departmentId, input.data.code, input.data.name, input.data.stageOrder]
+      [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, input.data.stageOrder ?? (await database.execute<Array<{ next_order: number }>>("SELECT COALESCE(MAX(stage_order), 0) + 1 AS next_order FROM service_stages WHERE department_id = ?", [departmentId]))[0][0]!.next_order]
     );
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_created', 'service_stage', ?, ?)",
@@ -269,7 +270,7 @@ router.post("/:departmentId/service-points", async (request, response) => {
   try {
     const [insert] = await database.execute<ResultSetHeader>(
       "INSERT INTO service_points (department_id, stage_id, code, name, point_type, display_order) VALUES (?, ?, ?, ?, ?, ?)",
-      [departmentId, input.data.stageId, input.data.code, input.data.name, input.data.pointType, input.data.displayOrder]
+      [departmentId, input.data.stageId, input.data.code ?? generatedCode("point"), input.data.name, input.data.pointType, input.data.displayOrder]
     );
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_created', 'service_point', ?, ?)",
