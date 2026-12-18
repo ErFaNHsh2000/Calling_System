@@ -9,3 +9,6 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+
+# Runtime-uploaded hall display images
+apps/api/uploads/
