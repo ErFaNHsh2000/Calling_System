@@ -12,7 +12,8 @@ export default function App() {
     return saved === "light" ? "light" : "dark";
   });
 
-  const path = window.location.pathname.replace(/\\/+$/, "") || "/";
+  const rawPath = window.location.pathname;
+  const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
   const isLegacyAdminPath = path === "/admin";
   const isStaffWorkspace = path === "/operator" || isLegacyAdminPath;
   const isTicketPage = path === "/ticket";
