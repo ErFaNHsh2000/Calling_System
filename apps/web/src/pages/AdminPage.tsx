@@ -16,7 +16,7 @@ type User = {
 };
 type UserDraft = { username: string; displayName: string; password: string; roleCode: string; servicePointIds: number[] };
 type DisplaySettings = { showClock: boolean; showWaitingQueues: boolean; voiceAnnouncementsEnabled: boolean; voiceVolume: number };
-const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: false, voiceVolume: 0.8 };
+const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: true, voiceVolume: 0.8 };
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
@@ -192,7 +192,7 @@ export default function AdminPage() {
   }
 
   async function saveDisplaySettings() {
-    await mutate(() => request("/api/admin/display-settings", "PATCH", displaySettings));
+    await mutate(() => request("/api/admin/display-settings", "PATCH", { ...displaySettings, voiceAnnouncementsEnabled: true }));
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -585,15 +585,11 @@ export default function AdminPage() {
             </section>
             <section className="admin-panel-card admin-display-settings">
               <h3>اعلان صوتی</h3>
-              <label className="admin-setting-row">
-                <span><strong>خواندن صوتی نوبت جدید</strong><small>با فراخوان نوبت جدید، شماره نوبت و محل مراجعه با صدای مرورگر اعلام می‌شود.</small></span>
-                <input type="checkbox" checked={displaySettings.voiceAnnouncementsEnabled} onChange={(event) => setDisplaySettings((current) => ({ ...current, voiceAnnouncementsEnabled: event.target.checked }))} />
-              </label>
               <label className="admin-volume-setting">
                 <span><strong>بلندی صدا</strong><b>{Math.round(displaySettings.voiceVolume * 100).toLocaleString("fa-IR")}٪</b></span>
                 <input type="range" min="0" max="100" step="5" value={Math.round(displaySettings.voiceVolume * 100)} onChange={(event) => setDisplaySettings((current) => ({ ...current, voiceVolume: Number(event.target.value) / 100 }))} />
               </label>
-              <p className="admin-form-note">برای پخش صدا، در خود صفحه نمایشگر نیز باید یک‌بار دکمه «فعال‌سازی صدای فراخوان» زده شود؛ این محدودیت امنیتی مرورگر است.</p>
+              <p className="admin-form-note">اعلان صوتی همیشه فعال است و با هر فراخوان جدید، شماره نوبت و محل مراجعه اعلام می‌شود.</p>
             </section>
             <div className="admin-user-form-actions">
               <button className="admin-primary-button" type="button" onClick={() => void saveDisplaySettings()} disabled={saving}>{saving ? "در حال ذخیره..." : "ذخیره تنظیمات نمایشگر"}</button>
