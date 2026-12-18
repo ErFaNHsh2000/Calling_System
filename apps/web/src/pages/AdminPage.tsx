@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 const TOKEN_KEY = "calling-system-access-token";
 
 type ServicePoint = { id: number; code: string; name: string; pointType: "reception" | "room" | "other"; isActive: boolean; displayOrder: number };
-type Stage = { id: number; code: string; name: string; stageOrder: number; isActive: boolean; servicePoints: ServicePoint[] };
+type Stage = { id: number; code: string; name: string; stageOrder: number; isActive: boolean; displayGroupId: number | null; servicePoints: ServicePoint[] };
+type DisplayGroup = { id: number; code: string; name: string; displayOrder: number; isActive: boolean };
+type DisplaySlide = { id: number; imageUrl: string; title: string | null; displayOrder: number; durationSeconds: number; isActive: boolean };
 type Department = {
   id: number; code: string; name: string; description: string | null;
   isActive: boolean; isPaused: boolean; displayOrder: number; stages: Stage[];
@@ -20,6 +22,7 @@ const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
   { id: "departments", label: "مدیریت بخش‌ها", hint: "بخش‌ها و مراحل خدمت" },
   { id: "service-points", label: "محل‌های خدمت", hint: "پذیرش‌ها و اتاق‌ها" },
+  { id: "display", label: "مدیریت نمایشگر", hint: "گروه‌ها و تصاویر سالن" },
   { id: "users", label: "مدیریت کاربران", hint: "حساب‌ها و دسترسی‌ها" },
   { id: "reports", label: "گزارش‌ها و سوابق", hint: "آمار و تاریخچه" },
   { id: "settings", label: "تنظیمات سیستم", hint: "تنظیمات عمومی" }
@@ -34,6 +37,11 @@ export default function AdminPage() {
   const [activeSection, setActiveSection] = useState("dashboard");
   const [displayName, setDisplayName] = useState("مدیر سیستم");
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [displayGroups, setDisplayGroups] = useState<DisplayGroup[]>([]);
+  const [displaySlides, setDisplaySlides] = useState<DisplaySlide[]>([]);
+  const [newDisplayGroupName, setNewDisplayGroupName] = useState("");
+  const [newDisplayGroupOrder, setNewDisplayGroupOrder] = useState("0");
+  const [slideDrafts, setSlideDrafts] = useState<Record<number, { title: string; displayOrder: string; durationSeconds: string }>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [roleOptions, setRoleOptions] = useState<RoleOption[]>([]);
   const [servicePointOptions, setServicePointOptions] = useState<ServicePointOption[]>([]);
@@ -69,15 +77,19 @@ export default function AdminPage() {
     setBusy(true);
     setError("");
     try {
-      const [departmentData, userData, optionsData] = await Promise.all([
+      const [departmentData, userData, optionsData, groupsData, slidesData] = await Promise.all([
         request("/api/admin/departments"),
         request("/api/admin/users"),
-        request("/api/admin/users/options")
+        request("/api/admin/users/options"),
+        request("/api/display/groups"),
+        request("/api/display/slides")
       ]);
       setDepartments(departmentData.departments ?? []);
       setUsers(userData.users ?? []);
       setRoleOptions(optionsData.roles ?? []);
       setServicePointOptions(optionsData.servicePoints ?? []);
+      setDisplayGroups((groupsData.groups ?? []) as DisplayGroup[]);
+      setDisplaySlides((slidesData.slides ?? []) as DisplaySlide[]);
       setLoaded(true);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "خطا در دریافت اطلاعات پنل.";
@@ -179,6 +191,65 @@ export default function AdminPage() {
       });
       setPointDrafts((current) => ({ ...current, [department.id]: { ...draft, name: "" } }));
     });
+  }
+
+  async function saveStageDisplayGroup(stageId: number, displayGroupId: number | null) {
+    await mutate(() => request(`/api/display/stages/${stageId}/group`, "PATCH", { displayGroupId }));
+  }
+
+  async function createDisplayGroup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!newDisplayGroupName.trim()) return;
+    await mutate(async () => {
+      await request("/api/display/groups", "POST", { name: newDisplayGroupName.trim(), displayOrder: Number(newDisplayGroupOrder) || 0 });
+      setNewDisplayGroupName("");
+      setNewDisplayGroupOrder("0");
+    });
+  }
+
+  async function updateDisplayGroup(group: DisplayGroup, changes: Partial<Pick<DisplayGroup, "name" | "displayOrder" | "isActive">>) {
+    await mutate(() => request(`/api/display/groups/${group.id}`, "PATCH", changes));
+  }
+
+  async function deleteDisplayGroup(group: DisplayGroup) {
+    if (!window.confirm(`گروه «${group.name}» حذف شود؟`)) return;
+    await mutate(() => request(`/api/display/groups/${group.id}`, "DELETE"));
+  }
+
+  async function addDisplaySlide(file: File) {
+    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+      setError("فقط تصویر JPG، PNG یا WebP با حجم حداکثر ۸ مگابایت قابل بارگذاری است.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        await mutate(() => request("/api/display/slides", "POST", { imageData: String(reader.result), title: file.name.replace(/\\.[^.]+$/, ""), displayOrder: displaySlides.length, durationSeconds: 8 }));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "بارگذاری تصویر انجام نشد.");
+      }
+    };
+    reader.onerror = () => setError("خواندن فایل تصویر ناموفق بود.");
+    reader.readAsDataURL(file);
+  }
+
+  async function saveSlide(slide: DisplaySlide) {
+    const draft = slideDrafts[slide.id];
+    if (!draft) return;
+    await mutate(() => request(`/api/display/slides/${slide.id}`, "PATCH", {
+      title: draft.title.trim() || null,
+      displayOrder: Number(draft.displayOrder) || 0,
+      durationSeconds: Number(draft.durationSeconds) || 8
+    }));
+  }
+
+  async function toggleSlide(slide: DisplaySlide) {
+    await mutate(() => request(`/api/display/slides/${slide.id}`, "PATCH", { isActive: !slide.isActive }));
+  }
+
+  async function deleteSlide(slide: DisplaySlide) {
+    if (!window.confirm("این تصویر از اسلایدر حذف شود؟")) return;
+    await mutate(() => request(`/api/display/slides/${slide.id}`, "DELETE"));
   }
 
   async function toggleServicePoint(point: ServicePoint) {
@@ -342,7 +413,7 @@ export default function AdminPage() {
             >
               <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.label}</span>
-              {!["dashboard", "departments", "service-points", "users"].includes(item.id) && <small>به‌زودی</small>}
+              {!["dashboard", "departments", "service-points", "users", "display"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
@@ -475,6 +546,84 @@ export default function AdminPage() {
               </article>
             ))}
             {!departments.length && loaded && <p className="admin-empty">هنوز بخشی ثبت نشده است.</p>}
+          </div>
+        ) : activeSection === "display" ? (
+          <div className="admin-management-page">
+            <section className="admin-panel-card">
+              <div className="admin-section-title">
+                <div><h2>گروه‌های نمایشی</h2><p>گروه‌ها را تعریف کنید و مراحل خدمت را به هر گروه متصل کنید.</p></div>
+              </div>
+              {error && <div className="admin-error" role="alert">{error}</div>}
+              <form className="admin-add-forms" onSubmit={createDisplayGroup}>
+                <div>
+                  <h4>افزودن گروه جدید</h4>
+                  <input aria-label="نام گروه نمایشی" placeholder="مثلاً پذیرش عمومی" value={newDisplayGroupName} onChange={(e) => setNewDisplayGroupName(e.target.value)} required />
+                  <input aria-label="ترتیب گروه" type="number" min="0" value={newDisplayGroupOrder} onChange={(e) => setNewDisplayGroupOrder(e.target.value)} />
+                  <button type="submit" disabled={saving}>افزودن گروه</button>
+                </div>
+              </form>
+              <div className="admin-display-group-list">
+                {displayGroups.map((group) => (
+                  <article className="admin-display-group-card" key={group.id}>
+                    <div className="admin-display-group-fields">
+                      <label>نام گروه<input value={group.name} onChange={(e) => setDisplayGroups((items) => items.map((item) => item.id === group.id ? { ...item, name: e.target.value } : item))} /></label>
+                      <label>ترتیب نمایش<input type="number" min="0" value={group.displayOrder} onChange={(e) => setDisplayGroups((items) => items.map((item) => item.id === group.id ? { ...item, displayOrder: Number(e.target.value) || 0 } : item))} /></label>
+                    </div>
+                    <div className="admin-inline-actions">
+                      <button type="button" onClick={() => void updateDisplayGroup(group, { name: group.name, displayOrder: group.displayOrder })} disabled={saving}>ذخیره</button>
+                      <button type="button" onClick={() => void updateDisplayGroup(group, { isActive: !group.isActive })} disabled={saving}>{group.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
+                      <button type="button" onClick={() => void deleteDisplayGroup(group)} disabled={saving}>حذف</button>
+                      <span className={group.isActive ? "admin-status active" : "admin-status inactive"}>{group.isActive ? "فعال" : "غیرفعال"}</span>
+                    </div>
+                  </article>
+                ))}
+                {!displayGroups.length && <p className="admin-empty">هنوز گروه نمایشی ثبت نشده است.</p>}
+              </div>
+              <div className="admin-section-title"><div><h3>اتصال مراحل خدمت به گروه‌ها</h3><p>هر مرحله فقط به یک گروه نمایشی اختصاص داده می‌شود.</p></div></div>
+              <div className="admin-stage-list">
+                {departments.flatMap((department) => department.stages.map((stage) => ({ department, stage }))).map(({ department, stage }) => (
+                  <div className="admin-display-stage-row" key={stage.id}>
+                    <div><strong>{stage.name}</strong><small>{department.name}</small></div>
+                    <select aria-label={`گروه نمایشی ${stage.name}`} value={stage.displayGroupId ?? ""} onChange={(e) => void saveStageDisplayGroup(stage.id, e.target.value ? Number(e.target.value) : null)} disabled={saving}>
+                      <option value="">بدون گروه</option>
+                      {displayGroups.filter((group) => group.isActive).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-panel-card">
+              <div className="admin-section-title"><div><h2>تصاویر اسلایدر</h2><p>تصاویر روی سرور سامانه ذخیره می‌شوند؛ حداکثر حجم هر تصویر ۸ مگابایت است.</p></div></div>
+              <label className="admin-slide-upload">
+                <span>انتخاب تصویر برای افزودن به اسلایدر</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; if (file) void addDisplaySlide(file); e.currentTarget.value = ""; }} disabled={saving} />
+              </label>
+              <div className="admin-slide-grid">
+                {displaySlides.map((slide) => {
+                  const draft = slideDrafts[slide.id] ?? { title: slide.title ?? "", displayOrder: String(slide.displayOrder), durationSeconds: String(slide.durationSeconds) };
+                  return (
+                    <article className="admin-slide-card" key={slide.id}>
+                      <img src={slide.imageUrl} alt={slide.title ?? "تصویر اسلایدر"} />
+                      <div className="admin-slide-fields">
+                        <label>عنوان<input value={draft.title} onChange={(e) => setSlideDrafts((items) => ({ ...items, [slide.id]: { ...draft, title: e.target.value } }))} /></label>
+                        <div>
+                          <label>ترتیب<input type="number" min="0" value={draft.displayOrder} onChange={(e) => setSlideDrafts((items) => ({ ...items, [slide.id]: { ...draft, displayOrder: e.target.value } }))} /></label>
+                          <label>مدت نمایش (ثانیه)<input type="number" min="3" max="60" value={draft.durationSeconds} onChange={(e) => setSlideDrafts((items) => ({ ...items, [slide.id]: { ...draft, durationSeconds: e.target.value } }))} /></label>
+                        </div>
+                      </div>
+                      <div className="admin-inline-actions">
+                        <button type="button" onClick={() => void saveSlide(slide)} disabled={saving}>ذخیره</button>
+                        <button type="button" onClick={() => void toggleSlide(slide)} disabled={saving}>{slide.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
+                        <button type="button" onClick={() => void deleteSlide(slide)} disabled={saving}>حذف تصویر</button>
+                        <span className={slide.isActive ? "admin-status active" : "admin-status inactive"}>{slide.isActive ? "فعال" : "غیرفعال"}</span>
+                      </div>
+                    </article>
+                  );
+                })}
+                {!displaySlides.length && <p className="admin-empty">هنوز تصویری برای اسلایدر بارگذاری نشده است.</p>}
+              </div>
+            </section>
           </div>
         ) : activeSection === "service-points" ? (
           <div className="admin-management-page">
