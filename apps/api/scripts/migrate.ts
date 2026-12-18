@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import mysql from "mysql2/promise";
 
 const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
@@ -51,7 +52,7 @@ try {
       continue;
     }
 
-    const migrationSql = await readFile(new URL(filename, `file:///${migrationDirectory.replace(/\\/g, "/")}`), "utf8");
+    const migrationSql = await readFile(join(migrationDirectory, filename), "utf8");
     await connection.query(migrationSql);
     await connection.execute(
       "INSERT INTO schema_migrations (filename) VALUES (?)",
