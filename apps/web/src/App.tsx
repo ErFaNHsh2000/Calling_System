@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import DisplayPage from "./pages/DisplayPage";
 import OperatorPage from "./pages/OperatorPage";
+import TicketPage from "./pages/TicketPage";
 
 type Theme = "dark" | "light";
 const THEME_KEY = "calling-system-theme";
@@ -11,20 +12,18 @@ export default function App() {
     return saved === "light" ? "light" : "dark";
   });
 
-  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const path = window.location.pathname.replace(/\\/+$/, "") || "/";
   const isLegacyAdminPath = path === "/admin";
   const isStaffWorkspace = path === "/operator" || isLegacyAdminPath;
+  const isTicketPage = path === "/ticket";
   const activeTheme: Theme = isStaffWorkspace ? theme : "dark";
-  const page = isStaffWorkspace ? <OperatorPage /> : <DisplayPage />;
+  const page = isStaffWorkspace ? <OperatorPage /> : isTicketPage ? <TicketPage /> : <DisplayPage />;
 
   useEffect(() => {
     if (isLegacyAdminPath) window.history.replaceState({}, "", "/operator");
     document.documentElement.dataset.theme = activeTheme;
     document.documentElement.style.colorScheme = activeTheme;
-
-    if (isStaffWorkspace) {
-      localStorage.setItem(THEME_KEY, theme);
-    }
+    if (isStaffWorkspace) localStorage.setItem(THEME_KEY, theme);
   }, [activeTheme, isStaffWorkspace, theme, isLegacyAdminPath]);
 
   return (
