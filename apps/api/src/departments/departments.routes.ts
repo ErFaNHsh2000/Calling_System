@@ -1,0 +1,323 @@
+import { Router } from "express";
+import { z } from "zod";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { database } from "../db/pool.js";
+import { authenticate, requireRoles } from "../auth/auth.middleware.js";
+
+interface DepartmentRow extends RowDataPacket {
+  id: number; code: string; name: string; description: string | null;
+  is_active: number; is_paused: number; display_order: number;
+}
+interface StageRow extends RowDataPacket {
+  id: number; department_id: number; code: string; name: string;
+  stage_order: number; is_active: number;
+}
+interface PointRow extends RowDataPacket {
+  id: number; department_id: number; stage_id: number; code: string;
+  name: string; point_type: "reception" | "room" | "other";
+  is_active: number; display_order: number;
+}
+
+const router = Router();
+router.use(authenticate, requireRoles("admin"));
+
+const codeSchema = z.string().trim().min(2).max(50).regex(/^[a-z0-9][a-z0-9-]*$/);
+const stageSchema = z.object({
+  code: codeSchema,
+  name: z.string().trim().min(1).max(150),
+  stageOrder: z.number().int().min(1).max(100)
+}).strict();
+const createDepartmentSchema = z.object({
+  code: codeSchema,
+  name: z.string().trim().min(1).max(150),
+  description: z.string().trim().max(500).nullable().optional(),
+  displayOrder: z.number().int().min(0).max(10000).default(0),
+  stages: z.array(stageSchema).min(1).max(20)
+}).strict().refine((value) =>
+  new Set(value.stages.map((stage) => stage.code)).size === value.stages.length
+  && new Set(value.stages.map((stage) => stage.stageOrder)).size === value.stages.length,
+  { message: "Stage codes and stage orders must be unique within a department." }
+);
+const updateDepartmentSchema = z.object({
+  name: z.string().trim().min(1).max(150).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  isActive: z.boolean().optional(),
+  isPaused: z.boolean().optional(),
+  displayOrder: z.number().int().min(0).max(10000).optional()
+}).strict().refine((value) => Object.keys(value).length > 0);
+const createPointSchema = z.object({
+  stageId: z.number().int().positive(),
+  code: codeSchema,
+  name: z.string().trim().min(1).max(150),
+  pointType: z.enum(["reception", "room", "other"]).default("reception"),
+  displayOrder: z.number().int().min(0).max(10000).default(0)
+}).strict();
+const updatePointSchema = z.object({
+  code: codeSchema.optional(),
+  name: z.string().trim().min(1).max(150).optional(),
+  pointType: z.enum(["reception", "room", "other"]).optional(),
+  isActive: z.boolean().optional(),
+  displayOrder: z.number().int().min(0).max(10000).optional()
+}).strict().refine((value) => Object.keys(value).length > 0);
+
+function parseId(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+function duplicate(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error
+    && (error as { code?: string }).code === "ER_DUP_ENTRY";
+}
+function dbError(error: unknown, response: import("express").Response): boolean {
+  if (duplicate(error)) {
+    response.status(409).json({ error: "DUPLICATE_CODE", message: "این کد قبلاً در همین بخش ثبت شده است." });
+    return true;
+  }
+  return false;
+}
+
+router.get("/", async (_request, response) => {
+  const [departments] = await database.execute<DepartmentRow[]>(
+    "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments ORDER BY display_order, id"
+  );
+  const [stages] = await database.execute<StageRow[]>(
+    "SELECT id, department_id, code, name, stage_order, is_active FROM service_stages ORDER BY department_id, stage_order"
+  );
+  const [points] = await database.execute<PointRow[]>(
+    "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points ORDER BY department_id, display_order, id"
+  );
+  const stagesByDepartment = new Map<number, Array<{
+    id: number; code: string; name: string; stageOrder: number;
+    isActive: boolean; servicePoints: Array<{
+      id: number; code: string; name: string; pointType: string;
+      isActive: boolean; displayOrder: number;
+    }>;
+  }>>();
+  for (const stage of stages) {
+    const list = stagesByDepartment.get(stage.department_id) ?? [];
+    list.push({
+      id: stage.id, code: stage.code, name: stage.name,
+      stageOrder: stage.stage_order, isActive: Boolean(stage.is_active), servicePoints: []
+    });
+    stagesByDepartment.set(stage.department_id, list);
+  }
+  const stageMap = new Map<number, { servicePoints: Array<{
+    id: number; code: string; name: string; pointType: string;
+    isActive: boolean; displayOrder: number;
+  }> }>();
+  for (const list of stagesByDepartment.values()) for (const stage of list) stageMap.set(stage.id, stage);
+  for (const point of points) {
+    const stage = stageMap.get(point.stage_id);
+    stage?.servicePoints.push({
+      id: point.id, code: point.code, name: point.name,
+      pointType: point.point_type, isActive: Boolean(point.is_active),
+      displayOrder: point.display_order
+    });
+  }
+  response.json({
+    departments: departments.map((department) => ({
+      id: department.id, code: department.code, name: department.name,
+      description: department.description, isActive: Boolean(department.is_active),
+      isPaused: Boolean(department.is_paused), displayOrder: department.display_order,
+      stages: stagesByDepartment.get(department.id) ?? []
+    }))
+  });
+});
+
+router.post("/", async (request, response) => {
+  const input = createDepartmentSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const connection = await database.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [insert] = await connection.execute<ResultSetHeader>(
+      "INSERT INTO departments (code, name, description, display_order) VALUES (?, ?, ?, ?)",
+      [input.data.code, input.data.name, input.data.description ?? null, input.data.displayOrder]
+    );
+    const departmentId = insert.insertId;
+    for (const stage of input.data.stages) {
+      await connection.execute(
+        "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
+        [departmentId, stage.code, stage.name, stage.stageOrder]
+      );
+    }
+    await connection.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'department_created', 'department', ?, ?)",
+      [request.auth!.id, departmentId, JSON.stringify(input.data)]
+    );
+    await connection.commit();
+    response.status(201).json({ department: { id: departmentId, code: input.data.code, name: input.data.name } });
+  } catch (error) {
+    await connection.rollback();
+    if (dbError(error, response)) return;
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
+router.patch("/:departmentId", async (request, response) => {
+  const departmentId = parseId(request.params.departmentId ?? "");
+  if (!departmentId) {
+    response.status(400).json({ error: "INVALID_DEPARTMENT_ID", message: "شناسه بخش معتبر نیست." });
+    return;
+  }
+  const input = updateDepartmentSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const [existing] = await database.execute<DepartmentRow[]>(
+    "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments WHERE id = ?",
+    [departmentId]
+  );
+  if (!existing[0]) {
+    response.status(404).json({ error: "DEPARTMENT_NOT_FOUND", message: "بخش پیدا نشد." });
+    return;
+  }
+  await database.execute(
+    `UPDATE departments
+     SET name = COALESCE(?, name),
+         description = CASE WHEN ? = 1 THEN ? ELSE description END,
+         is_active = COALESCE(?, is_active),
+         is_paused = COALESCE(?, is_paused),
+         display_order = COALESCE(?, display_order)
+     WHERE id = ?`,
+    [
+      input.data.name ?? null,
+      input.data.description !== undefined ? 1 : 0,
+      input.data.description ?? null,
+      input.data.isActive === undefined ? null : input.data.isActive ? 1 : 0,
+      input.data.isPaused === undefined ? null : input.data.isPaused ? 1 : 0,
+      input.data.displayOrder ?? null,
+      departmentId
+    ]
+  );
+  await database.execute(
+    "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'department_updated', 'department', ?, ?)",
+    [request.auth!.id, departmentId, JSON.stringify(input.data)]
+  );
+  response.json({ message: "تنظیمات بخش به‌روزرسانی شد." });
+});
+
+router.post("/:departmentId/stages", async (request, response) => {
+  const departmentId = parseId(request.params.departmentId ?? "");
+  if (!departmentId) {
+    response.status(400).json({ error: "INVALID_DEPARTMENT_ID", message: "شناسه بخش معتبر نیست." });
+    return;
+  }
+  const input = stageSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const [departments] = await database.execute<DepartmentRow[]>(
+    "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments WHERE id = ?",
+    [departmentId]
+  );
+  if (!departments[0]) {
+    response.status(404).json({ error: "DEPARTMENT_NOT_FOUND", message: "بخش پیدا نشد." });
+    return;
+  }
+  try {
+    const [insert] = await database.execute<ResultSetHeader>(
+      "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
+      [departmentId, input.data.code, input.data.name, input.data.stageOrder]
+    );
+    await database.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_created', 'service_stage', ?, ?)",
+      [request.auth!.id, insert.insertId, JSON.stringify({ departmentId, ...input.data })]
+    );
+    response.status(201).json({ stage: { id: insert.insertId, ...input.data } });
+  } catch (error) {
+    if (dbError(error, response)) return;
+    throw error;
+  }
+});
+
+router.post("/:departmentId/service-points", async (request, response) => {
+  const departmentId = parseId(request.params.departmentId ?? "");
+  if (!departmentId) {
+    response.status(400).json({ error: "INVALID_DEPARTMENT_ID", message: "شناسه بخش معتبر نیست." });
+    return;
+  }
+  const input = createPointSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const [stages] = await database.execute<StageRow[]>(
+    "SELECT id, department_id, code, name, stage_order, is_active FROM service_stages WHERE id = ? AND department_id = ? AND is_active = 1",
+    [input.data.stageId, departmentId]
+  );
+  if (!stages[0]) {
+    response.status(400).json({ error: "INVALID_STAGE", message: "مرحله انتخاب‌شده فعال نیست یا متعلق به این بخش نیست." });
+    return;
+  }
+  const [departments] = await database.execute<DepartmentRow[]>(
+    "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments WHERE id = ? AND is_active = 1",
+    [departmentId]
+  );
+  if (!departments[0]) {
+    response.status(400).json({ error: "DEPARTMENT_INACTIVE", message: "برای بخش غیرفعال نمی‌توان محل خدمت جدید تعریف کرد." });
+    return;
+  }
+  try {
+    const [insert] = await database.execute<ResultSetHeader>(
+      "INSERT INTO service_points (department_id, stage_id, code, name, point_type, display_order) VALUES (?, ?, ?, ?, ?, ?)",
+      [departmentId, input.data.stageId, input.data.code, input.data.name, input.data.pointType, input.data.displayOrder]
+    );
+    await database.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_created', 'service_point', ?, ?)",
+      [request.auth!.id, insert.insertId, JSON.stringify({ departmentId, ...input.data })]
+    );
+    response.status(201).json({ servicePoint: { id: insert.insertId, departmentId, ...input.data, isActive: true } });
+  } catch (error) {
+    if (dbError(error, response)) return;
+    throw error;
+  }
+});
+
+router.patch("/service-points/:servicePointId", async (request, response) => {
+  const servicePointId = parseId(request.params.servicePointId ?? "");
+  if (!servicePointId) {
+    response.status(400).json({ error: "INVALID_SERVICE_POINT_ID", message: "شناسه محل خدمت معتبر نیست." });
+    return;
+  }
+  const input = updatePointSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const [existing] = await database.execute<PointRow[]>(
+    "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points WHERE id = ?",
+    [servicePointId]
+  );
+  if (!existing[0]) {
+    response.status(404).json({ error: "SERVICE_POINT_NOT_FOUND", message: "محل خدمت پیدا نشد." });
+    return;
+  }
+  await database.execute(
+    `UPDATE service_points
+     SET code = COALESCE(?, code), name = COALESCE(?, name),
+         point_type = COALESCE(?, point_type), is_active = COALESCE(?, is_active),
+         display_order = COALESCE(?, display_order)
+     WHERE id = ?`,
+    [
+      input.data.code ?? null, input.data.name ?? null, input.data.pointType ?? null,
+      input.data.isActive === undefined ? null : input.data.isActive ? 1 : 0,
+      input.data.displayOrder ?? null, servicePointId
+    ]
+  );
+  await database.execute(
+    "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_updated', 'service_point', ?, ?)",
+    [request.auth!.id, servicePointId, JSON.stringify(input.data)]
+  );
+  response.json({ message: "محل خدمت به‌روزرسانی شد." });
+});
+
+export const departmentsRouter = router;
