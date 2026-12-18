@@ -11,7 +11,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "admin:create": "tsx scripts/create-admin.ts",
     "admin:reset-password": "tsx scripts/reset-admin-password.ts",
-    "user:reset-password": "tsx scripts/reset-user-password.ts"
+    "user:reset-password": "tsx scripts/reset-user-password.ts",
+    "test:integration": "tsx scripts/test-queue.integration.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
