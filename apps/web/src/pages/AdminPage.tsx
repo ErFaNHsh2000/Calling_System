@@ -96,7 +96,7 @@ export default function AdminPage() {
       });
   }, [token, request, loadDashboard]);
 
-  async function mutate(action: () => Promise<unknown>, successMessage: string) {
+  async function mutate(action: () => Promise<unknown>) {
     setSaving(true);
     setError("");
     try {
@@ -122,11 +122,11 @@ export default function AdminPage() {
       });
       setNewDepartment({ code: "", name: "", description: "", stageCode: "reception", stageName: "پذیرش", displayOrder: "0" });
       setShowCreateDepartment(false);
-    }, "بخش ایجاد شد.");
+    });
   }
 
   async function updateDepartment(department: Department, changes: Partial<Pick<Department, "name" | "description" | "isActive" | "isPaused">>) {
-    await mutate(() => request(`/api/admin/departments/${department.id}`, "PATCH", changes), "تنظیمات بخش ذخیره شد.");
+    await mutate(() => request(`/api/admin/departments/${department.id}`, "PATCH", changes));
   }
 
   async function addStage(department: Department) {
@@ -141,7 +141,7 @@ export default function AdminPage() {
         stageOrder: Number(draft.stageOrder) || department.stages.length + 1
       });
       setStageDrafts((current) => ({ ...current, [department.id]: { code: "", name: "", stageOrder: String(department.stages.length + 2) } }));
-    }, "مرحله جدید اضافه شد.");
+    });
   }
 
   async function addServicePoint(department: Department) {
@@ -156,11 +156,11 @@ export default function AdminPage() {
         name: draft.name.trim(), pointType: draft.pointType, displayOrder: 0
       });
       setPointDrafts((current) => ({ ...current, [department.id]: { ...draft, code: "", name: "" } }));
-    }, "محل خدمت اضافه شد.");
+    });
   }
 
   async function toggleServicePoint(point: ServicePoint) {
-    await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { isActive: !point.isActive }), "وضعیت محل خدمت تغییر کرد.");
+    await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { isActive: !point.isActive }));
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -253,7 +253,7 @@ export default function AdminPage() {
             >
               <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.label}</span>
-              {item.id !== "dashboard" && <small>به‌زودی</small>}
+              {!["dashboard", "departments", "service-points"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
@@ -389,6 +389,7 @@ export default function AdminPage() {
           </div>
         ) : activeSection === "service-points" ? (
           <div className="admin-management-page">
+            {error && <div className="admin-error" role="alert">{error}</div>}
             <div className="admin-section-title"><div><h2>محل‌های خدمت</h2><p>فهرست پذیرش‌ها و اتاق‌ها به تفکیک بخش و مرحله</p></div><button type="button" onClick={() => setActiveSection("departments")}>مدیریت بخش‌ها و افزودن محل خدمت</button></div>
             {departments.flatMap((department) => department.stages.flatMap((stage) => stage.servicePoints.map((point) => ({ department, stage, point })))).map(({ department, stage, point }) => (
               <article className="admin-service-point-card" key={point.id}>
