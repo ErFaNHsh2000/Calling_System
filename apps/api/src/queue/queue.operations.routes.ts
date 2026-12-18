@@ -4,6 +4,7 @@ import type { ResultSetHeader, RowDataPacket, PoolConnection } from "mysql2/prom
 import { database } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { authenticate, requireRoles } from "../auth/auth.middleware.js";
+import { publishQueueUpdate } from "../realtime/queue-events.js";
 
 interface ServiceDayRow extends RowDataPacket {
   id: number;
@@ -272,6 +273,7 @@ router.post("/tickets", async (request, response) => {
     );
 
     await connection.commit();
+    publishQueueUpdate("ticket:issued");
     response.status(201).json({
       ticket: {
         id: insert.insertId,
@@ -411,6 +413,7 @@ router.post(
       );
 
       await connection.commit();
+      publishQueueUpdate("ticket:called");
       response.json({
         ticket: {
           id: ticket.id,
@@ -506,6 +509,7 @@ router.post(
       );
 
       await connection.commit();
+      publishQueueUpdate("ticket:repeated");
       response.json({
         ticket: {
           id: ticket.id,
