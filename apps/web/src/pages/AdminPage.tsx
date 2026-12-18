@@ -8,7 +8,13 @@ type Department = {
   id: number; code: string; name: string; description: string | null;
   isActive: boolean; isPaused: boolean; displayOrder: number; stages: Stage[];
 };
-type User = { id: number; displayName: string; username: string; isActive: boolean; roles: string[] };
+type RoleOption = { id: number; code: string; name: string };
+type ServicePointOption = { id: number; code: string; name: string; departmentName: string; stageName: string };
+type User = {
+  id: number; displayName: string; username: string; isActive: boolean; roles: string[];
+  servicePoints: ServicePointOption[]; lastLoginAt: string | null;
+};
+type UserDraft = { username: string; displayName: string; password: string; roleCode: string; servicePointIds: number[] };
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
@@ -30,6 +36,13 @@ export default function AdminPage() {
   const [displayName, setDisplayName] = useState("مدیر سیستم");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [roleOptions, setRoleOptions] = useState<RoleOption[]>([]);
+  const [servicePointOptions, setServicePointOptions] = useState<ServicePointOption[]>([]);
+  const [showUserForm, setShowUserForm] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<number | null>(null);
+  const [userDraft, setUserDraft] = useState<UserDraft>({ username: "", displayName: "", password: "", roleCode: "", servicePointIds: [] });
+  const [passwordResetUserId, setPasswordResetUserId] = useState<number | null>(null);
+  const [passwordDraft, setPasswordDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [showCreateDepartment, setShowCreateDepartment] = useState(false);
   const [newDepartment, setNewDepartment] = useState({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
@@ -57,12 +70,15 @@ export default function AdminPage() {
     setBusy(true);
     setError("");
     try {
-      const [departmentData, userData] = await Promise.all([
+      const [departmentData, userData, optionsData] = await Promise.all([
         request("/api/admin/departments"),
-        request("/api/admin/users")
+        request("/api/admin/users"),
+        request("/api/admin/users/options")
       ]);
       setDepartments(departmentData.departments ?? []);
       setUsers(userData.users ?? []);
+      setRoleOptions(optionsData.roles ?? []);
+      setServicePointOptions(optionsData.servicePoints ?? []);
       setLoaded(true);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "خطا در دریافت اطلاعات پنل.";
@@ -205,6 +221,73 @@ export default function AdminPage() {
     setDepartments([]);
     setUsers([]);
     window.location.assign("/operator");
+  }
+
+  function openCreateUser() {
+    const defaultRole = roleOptions.find((role) => role.code !== "admin")?.code ?? roleOptions[0]?.code ?? "";
+    setEditingUserId(null);
+    setUserDraft({ username: "", displayName: "", password: "", roleCode: defaultRole, servicePointIds: [] });
+    setPasswordResetUserId(null);
+    setShowUserForm(true);
+    setError("");
+  }
+
+  function openEditUser(user: User) {
+    setEditingUserId(user.id);
+    setUserDraft({
+      username: user.username,
+      displayName: user.displayName,
+      password: "",
+      roleCode: user.roles[0] ?? "",
+      servicePointIds: user.servicePoints.map((point) => point.id)
+    });
+    setPasswordResetUserId(null);
+    setShowUserForm(true);
+    setError("");
+  }
+
+  async function saveUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!userDraft.roleCode) {
+      setError("لطفاً نقش کاربر را انتخاب کنید.");
+      return;
+    }
+    if (userDraft.roleCode !== "admin" && userDraft.servicePointIds.length === 0) {
+      setError("برای این نقش حداقل یک محل خدمت انتخاب کنید.");
+      return;
+    }
+    const payload = {
+      username: userDraft.username.trim(),
+      displayName: userDraft.displayName.trim(),
+      roleCode: userDraft.roleCode,
+      servicePointIds: userDraft.roleCode === "admin" ? [] : userDraft.servicePointIds
+    };
+    await mutate(async () => {
+      if (editingUserId) {
+        await request(`/api/admin/users/${editingUserId}`, "PATCH", payload);
+      } else {
+        await request("/api/admin/users", "POST", { ...payload, password: userDraft.password });
+      }
+      setShowUserForm(false);
+      setEditingUserId(null);
+      setUserDraft({ username: "", displayName: "", password: "", roleCode: "", servicePointIds: [] });
+    });
+  }
+
+  async function toggleUserStatus(user: User) {
+    await mutate(() => request(`/api/admin/users/${user.id}/status`, "PATCH", { isActive: !user.isActive }));
+  }
+
+  async function resetUserPassword(userId: number) {
+    if (passwordDraft.length < 5) {
+      setError("رمز عبور باید حداقل ۵ نویسه باشد.");
+      return;
+    }
+    await mutate(async () => {
+      await request(`/api/admin/users/${userId}/password`, "PATCH", { password: passwordDraft });
+      setPasswordResetUserId(null);
+      setPasswordDraft("");
+    });
   }
 
   const activeDepartments = departments.filter((item) => item.isActive).length;
