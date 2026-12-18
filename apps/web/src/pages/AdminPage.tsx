@@ -217,7 +217,7 @@ export default function AdminPage() {
   }
 
   async function addDisplaySlide(file: File) {
-    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
       setError("فقط تصویر JPG، PNG یا WebP با حجم حداکثر ۸ مگابایت قابل بارگذاری است.");
       return;
     }
