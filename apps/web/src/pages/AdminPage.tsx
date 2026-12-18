@@ -36,6 +36,7 @@ export default function AdminPage() {
   const [stageDrafts, setStageDrafts] = useState<Record<number, { code: string; name: string; stageOrder: string }>>({});
   const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; code: string; name: string; pointType: "reception" | "room" | "other" }>>({});
   const [saving, setSaving] = useState(false);
+  const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, { name: string; description: string }>>({});
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -127,6 +128,15 @@ export default function AdminPage() {
 
   async function updateDepartment(department: Department, changes: Partial<Pick<Department, "name" | "description" | "isActive" | "isPaused">>) {
     await mutate(() => request(`/api/admin/departments/${department.id}`, "PATCH", changes));
+  }
+
+  async function saveDepartmentDetails(department: Department) {
+    const draft = departmentDrafts[department.id];
+    if (!draft?.name.trim()) {
+      setError("نام بخش نمی‌تواند خالی باشد.");
+      return;
+    }
+    await updateDepartment(department, { name: draft.name.trim(), description: draft.description.trim() || null });
   }
 
   async function addStage(department: Department) {
@@ -340,7 +350,12 @@ export default function AdminPage() {
             {departments.map((department) => (
               <article className="admin-management-card" key={department.id}>
                 <div className="admin-management-card-head">
-                  <div><span className="admin-code">{department.code}</span><h3>{department.name}</h3><p>{department.description || "بدون توضیحات"}</p></div>
+                  <div className="admin-department-edit">
+                    <span className="admin-code">{department.code}</span>
+                    <input aria-label="نام بخش" value={departmentDrafts[department.id]?.name ?? department.name} onChange={(e) => setDepartmentDrafts((v) => ({ ...v, [department.id]: { name: e.target.value, description: v[department.id]?.description ?? department.description ?? "" } }))} />
+                    <input aria-label="توضیحات بخش" value={departmentDrafts[department.id]?.description ?? department.description ?? ""} onChange={(e) => setDepartmentDrafts((v) => ({ ...v, [department.id]: { name: v[department.id]?.name ?? department.name, description: e.target.value } }))} placeholder="توضیحات اختیاری" />
+                    <button type="button" onClick={() => void saveDepartmentDetails(department)} disabled={saving}>ذخیره مشخصات</button>
+                  </div>
                   <div className="admin-inline-actions">
                     <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
                     <button type="button" onClick={() => void updateDepartment(department, { isActive: !department.isActive })} disabled={saving}>{department.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
