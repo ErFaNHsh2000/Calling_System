@@ -29,6 +29,13 @@ interface ServicePointStateRow extends RowDataPacket {
   stage_name: string;
 }
 
+interface DisplaySettingsRow extends RowDataPacket {
+  show_clock: number;
+  show_waiting_queues: number;
+  voice_announcements_enabled: number;
+  voice_volume: number | string;
+}
+
 interface DisplayRow extends RowDataPacket {
   department_id: number;
   department_code: string;
@@ -170,9 +177,20 @@ router.get(
 // Public snapshot for the clinic hall display. It exposes queue numbers and
 // service-point labels only; no patient identity or staff account information.
 router.get("/public/display", async (_request, response) => {
+  const [settingsRows] = await database.execute<DisplaySettingsRow[]>(
+    "SELECT show_clock, show_waiting_queues, voice_announcements_enabled, voice_volume FROM display_settings WHERE id = 1"
+  );
+  const settingsRow = settingsRows[0];
+  const settings = settingsRow ? {
+    showClock: Boolean(settingsRow.show_clock),
+    showWaitingQueues: Boolean(settingsRow.show_waiting_queues),
+    voiceAnnouncementsEnabled: Boolean(settingsRow.voice_announcements_enabled),
+    voiceVolume: Number(settingsRow.voice_volume)
+  } : { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: false, voiceVolume: 0.8 };
+
   const serviceDay = await findCurrentServiceDay();
   if (!serviceDay || serviceDay.status !== "open") {
-    response.json({ serviceDay: null, calls: [], queues: [] });
+    response.json({ serviceDay: null, calls: [], queues: [], settings });
     return;
   }
 
@@ -221,6 +239,7 @@ router.get("/public/display", async (_request, response) => {
     serviceDay: { id: serviceDay.id, status: serviceDay.status },
     calls,
     queues,
+    settings,
     updatedAt: new Date().toISOString()
   });
 });
