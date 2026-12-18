@@ -223,7 +223,7 @@ router.get("/public/display", async (_request, response) => {
 
   const [queueRows] = await database.execute<RowDataPacket[]>(
     `SELECT dg.id AS group_id, dg.name AS group_name, dg.display_order,
-            COUNT(t.id) AS waiting_count
+            COUNT(DISTINCT t.id) AS waiting_count
      FROM display_groups dg
      JOIN service_stages ss ON ss.display_group_id = dg.id AND ss.is_active = 1
      JOIN departments d ON d.id = ss.department_id AND d.is_active = 1
