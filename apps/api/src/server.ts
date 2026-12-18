@@ -8,6 +8,7 @@ import { database } from "./db/pool.js";
 import { authRouter } from "./auth/auth.routes.js";
 import { usersRouter } from "./users/users.routes.js";
 import { departmentsRouter } from "./departments/departments.routes.js";
+import { queueRouter } from "./queue/queue.routes.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -18,6 +19,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", authRouter);
 app.use("/api/admin/users", usersRouter);
 app.use("/api/admin/departments", departmentsRouter);
+app.use("/api/queue", queueRouter);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
