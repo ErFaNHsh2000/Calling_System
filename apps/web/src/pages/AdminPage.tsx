@@ -126,6 +126,7 @@ export default function AdminPage() {
     setLoaded(false);
     setDepartments([]);
     setUsers([]);
+    window.location.assign("/operator");
   }
 
   const activeDepartments = departments.filter((item) => item.isActive).length;
@@ -165,7 +166,7 @@ export default function AdminPage() {
   return (
     <main className="admin-layout">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/admin">
+        <a className="admin-brand" href="/operator">
           <span className="admin-brand-mark">CS</span>
           <span><strong>Calling System</strong><small>مدیریت درمانگاه</small></span>
         </a>
@@ -186,7 +187,7 @@ export default function AdminPage() {
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
-          <a href="/operator">رفتن به پنل کارکنان</a>
+          <a href="/operator">بازگشت به صفحه Operation</a>
           <button type="button" onClick={() => void logout()}>خروج از حساب</button>
         </div>
       </aside>
