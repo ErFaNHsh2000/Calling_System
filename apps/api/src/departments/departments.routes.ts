@@ -226,13 +226,14 @@ router.post("/:departmentId/stages", async (request, response) => {
     return;
   }
   try {
-    const [orderRows] = input.data.stageOrder === undefined
-      ? await database.execute<StageOrderRow[]>(
-          "SELECT COALESCE(MAX(stage_order), 0) + 1 AS next_order FROM service_stages WHERE department_id = ?",
-          [departmentId]
-        )
-      : [[{ next_order: input.data.stageOrder }] as StageOrderRow[], []];
-    const stageOrder = orderRows[0]!.next_order;
+    let stageOrder = input.data.stageOrder;
+    if (stageOrder === undefined) {
+      const [orderRows] = await database.execute<StageOrderRow[]>(
+        "SELECT COALESCE(MAX(stage_order), 0) + 1 AS next_order FROM service_stages WHERE department_id = ?",
+        [departmentId]
+      );
+      stageOrder = orderRows[0]!.next_order;
+    }
     const [insert] = await database.execute<ResultSetHeader>(
       "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
       [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, stageOrder]
