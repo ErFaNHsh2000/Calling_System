@@ -1,5 +1,8 @@
 import dotenv from "dotenv";
-dotenv.config({ path: "../.env" });
+import { fileURLToPath } from "node:url";
+
+const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
+dotenv.config({ path: envPath });
 import http from "node:http";
 import express from "express";
 import cors from "cors";
