@@ -75,9 +75,15 @@ router.get("/me", authenticate, (request, response) => {
 });
 
 router.post("/logout", authenticate, async (request, response) => {
+  const sessionId = request.authSessionId;
+  if (!sessionId) {
+    response.status(401).json({ error: "UNAUTHENTICATED", message: "نشست معتبر نیست." });
+    return;
+  }
+
   await database.execute(
     "UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND revoked_at IS NULL",
-    [request.authSessionId]
+    [sessionId]
   );
   response.status(204).send();
 });
