@@ -1,0 +1,80 @@
+:root {
+  font-family: Tahoma, Arial, sans-serif;
+  color: #e5e7eb;
+  background: #0b1120;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  direction: rtl;
+  background:
+    radial-gradient(circle at 15% 15%, rgb(30 64 175 / 20%), transparent 35%),
+    #0b1120;
+}
+
+.status-card {
+  width: min(100%, 720px);
+  padding: 48px;
+  border: 1px solid #263247;
+  border-radius: 24px;
+  background: #111b2e;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 25%);
+}
+
+.eyebrow {
+  margin: 0 0 16px;
+  color: #60a5fa;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  direction: ltr;
+  text-align: right;
+}
+
+h1 {
+  margin: 0;
+  color: #f9fafb;
+  font-size: clamp(24px, 5vw, 36px);
+}
+
+.description {
+  margin: 20px 0 28px;
+  color: #aab6c8;
+  line-height: 2;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 5px rgb(52 211 153 / 12%);
+}
