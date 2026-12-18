@@ -31,7 +31,7 @@ interface UserRow extends RowDataPacket {
 function readLine(prompt: string): Promise<string> {
   if (!stdin.isTTY) throw new Error("Run this command in an interactive terminal.");
   stdout.write(prompt);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let value = "";
     const onData = (chunk: Buffer) => {
       for (const byte of chunk) {
@@ -39,7 +39,9 @@ function readLine(prompt: string): Promise<string> {
           stdin.off("data", onData);
           stdin.setRawMode?.(false);
           stdin.pause();
-          throw new Error("Operation cancelled.");
+          stdout.write("\\n");
+          reject(new Error("Operation cancelled."));
+          return;
         }
         if (byte === 13 || byte === 10) {
           stdin.off("data", onData);
