@@ -622,3 +622,38 @@ button, input, select, textarea { font-family: inherit; }
   .ticket-department { min-height:clamp(150px,21vh,210px); }
   .ticket-department span { font-size:clamp(27px,7vw,36px); }
 }
+
+
+/* Hall display management in the administrator panel */
+.admin-display-group-list { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.admin-display-group-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); }
+.admin-display-group-fields { display:grid; grid-template-columns:minmax(160px,2fr) minmax(100px,1fr); gap:10px; flex:1; }
+.admin-display-group-fields label,.admin-slide-fields label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:10px; }
+.admin-display-group-fields input,.admin-display-stage-row select,.admin-slide-fields input {
+  width:100%; min-width:0; min-height:38px; padding:8px 10px; border:1px solid var(--border);
+  border-radius:8px; color:var(--app-text); background:var(--input-bg); font:inherit; font-size:11px;
+}
+.admin-display-stage-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 4px; border-bottom:1px solid var(--border); }
+.admin-display-stage-row > div { display:flex; flex-direction:column; gap:5px; }
+.admin-display-stage-row strong { font-size:12px; }
+.admin-display-stage-row small { color:var(--muted); font-size:10px; }
+.admin-display-stage-row select { max-width:260px; }
+.admin-slide-upload { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px; border:1px dashed var(--border); border-radius:12px; color:var(--app-text); background:var(--surface-soft); font-size:12px; cursor:pointer; }
+.admin-slide-upload input { max-width:min(100%,360px); font:inherit; font-size:11px; }
+.admin-slide-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:14px; margin-top:16px; }
+.admin-slide-card { min-width:0; overflow:hidden; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.admin-slide-card > img { display:block; width:100%; height:170px; object-fit:cover; background:var(--surface-soft); }
+.admin-slide-fields { display:flex; flex-direction:column; gap:10px; padding:12px; }
+.admin-slide-fields > div { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.admin-slide-card > .admin-inline-actions { padding:0 12px 12px; }
+.admin-add-forms > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:13px; border:1px dashed var(--border); border-radius:12px; }
+.admin-add-forms > div h4 { flex:0 0 100%; margin:0 0 4px; font-size:11px; }
+.admin-add-forms > div input { flex:1 1 130px; }
+.admin-add-forms > div button { padding:8px 11px; border:1px solid var(--glass-border); border-radius:9px; color:white; background:linear-gradient(120deg,#2563eb,#0e7490); font:inherit; font-size:10px; cursor:pointer; }
+@media(max-width:760px) {
+  .admin-display-group-card { align-items:stretch; flex-direction:column; }
+  .admin-display-group-fields { grid-template-columns:1fr 110px; }
+  .admin-display-stage-row { align-items:stretch; flex-direction:column; }
+  .admin-display-stage-row select { max-width:none; }
+  .admin-slide-upload { align-items:stretch; flex-direction:column; }
+}
