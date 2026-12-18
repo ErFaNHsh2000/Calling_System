@@ -1,9 +1,10 @@
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+import { readdir, readFile } from "node:fs/promises";
+import mysql from "mysql2/promise";
+
 const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
 dotenv.config({ path: envPath });
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import mysql from "mysql2/promise";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -35,19 +36,22 @@ try {
     ) ENGINE=InnoDB
   `);
 
-  const filename = "001_initial_schema.sql";
-  const [rows] = await connection.execute(
-    "SELECT filename FROM schema_migrations WHERE filename = ?",
-    [filename]
-  );
+  const migrationDirectory = fileURLToPath(new URL("../database/migrations/", import.meta.url));
+  const filenames = (await readdir(migrationDirectory))
+    .filter((filename) => /^\d+_[\w-]+\.sql$/.test(filename))
+    .sort();
 
-  if (Array.isArray(rows) && rows.length > 0) {
-    console.log(`Migration already applied: ${filename}`);
-  } else {
-    const migrationPath = fileURLToPath(
-      new URL("../database/migrations/001_initial_schema.sql", import.meta.url)
+  for (const filename of filenames) {
+    const [rows] = await connection.execute(
+      "SELECT filename FROM schema_migrations WHERE filename = ?",
+      [filename]
     );
-    const migrationSql = await readFile(migrationPath, "utf8");
+    if (Array.isArray(rows) && rows.length > 0) {
+      console.log(`Migration already applied: ${filename}`);
+      continue;
+    }
+
+    const migrationSql = await readFile(new URL(filename, `file:///${migrationDirectory.replace(/\\/g, "/")}`), "utf8");
     await connection.query(migrationSql);
     await connection.execute(
       "INSERT INTO schema_migrations (filename) VALUES (?)",
