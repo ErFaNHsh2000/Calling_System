@@ -139,6 +139,12 @@ async function seedFixtures() {
       "INSERT INTO user_service_points (user_id, service_point_id) VALUES (?, ?)",
       [userId, pointIds.get(user.point)]
     );
+    if (user.username === "it.lab.reception") {
+      await connection.execute(
+        "INSERT INTO user_service_points (user_id, service_point_id) VALUES (?, ?)",
+        [userId, pointIds.get("it-radiology")]
+      );
+    }
   }
 
   return {
@@ -300,6 +306,25 @@ try {
   assert.equal(noShow.body.ticket.status, "completed");
   assert.equal(noShow.body.ticket.completionOutcome, "no_show");
 
+  const multiPointLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: { username: "it.lab.reception", password: testPassword }
+  });
+  assert.equal(multiPointLogin.status, 409, JSON.stringify(multiPointLogin.body));
+  assert.equal(multiPointLogin.body.error, "SERVICE_POINT_SELECTION_REQUIRED");
+  assert.equal(multiPointLogin.body.servicePoints.length, 2);
+
+  const unassignedPointLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: {
+      username: "it.radiology.reception",
+      password: testPassword,
+      servicePointId: fixtures.labPointId
+    }
+  });
+  assert.equal(unassignedPointLogin.status, 403, JSON.stringify(unassignedPointLogin.body));
+  assert.equal(unassignedPointLogin.body.error, "SERVICE_POINT_NOT_ASSIGNED");
+
   const singleStageCases = [
     { departmentCode: "laboratory", username: "it.lab.reception", pointId: fixtures.labPointId },
     { departmentCode: "radiology", username: "it.radiology.reception", pointId: fixtures.radiologyPointId }
@@ -355,6 +380,8 @@ try {
   console.log("PASS: referral to doctor queue and doctor completion");
   console.log("PASS: reception no-show closes the ticket without referral");
   console.log("PASS: laboratory and radiology accept only the served outcome");
+  console.log("PASS: multi-point login requires explicit service point selection");
+  console.log("PASS: users cannot log in to unassigned service points");
   console.log("PASS: authentication is required for queue operations");
 } finally {
   if (apiProcess && apiProcess.exitCode === null) {
