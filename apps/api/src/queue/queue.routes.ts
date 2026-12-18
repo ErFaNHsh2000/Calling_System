@@ -19,7 +19,13 @@ interface StageRow extends RowDataPacket {
   id: number;
   department_id: number;
   name: string;
+  code: string;
   stage_order: number;
+}
+
+interface WorkflowRow extends RowDataPacket {
+  department_code: string;
+  stage_code: string;
 }
 
 interface CounterRow extends RowDataPacket {
@@ -29,7 +35,7 @@ interface CounterRow extends RowDataPacket {
 const router = Router();
 
 const outcomeSchema = z.object({
-  outcome: z.enum(["refer", "no_show", "reject"])
+  outcome: z.enum(["refer", "no_show", "served"])
 }).strict();
 
 function parseId(value: string): number | null {
@@ -117,6 +123,51 @@ router.post(
         response.status(409).json({
           error: "SERVICE_POINT_STAGE_MISMATCH",
           message: "محل خدمت با مرحله فعلی نوبت مطابقت ندارد."
+        });
+        return;
+      }
+
+      const [workflowRows] = await connection.execute<WorkflowRow[]>(
+        `SELECT d.code AS department_code, ss.code AS stage_code
+         FROM departments d
+         JOIN service_stages ss ON ss.department_id = d.id
+         WHERE d.id = ? AND ss.id = ?`,
+        [ticket.department_id, ticket.current_stage_id]
+      );
+      const workflow = workflowRows[0];
+
+      if (!workflow) {
+        await connection.rollback();
+        response.status(409).json({
+          error: "WORKFLOW_NOT_FOUND",
+          message: "تعریف بخش یا مرحله فعلی نوبت پیدا نشد."
+        });
+        return;
+      }
+
+      const isStaff = request.auth!.roles.includes("staff");
+      const isDoctor = request.auth!.roles.includes("doctor");
+      const isGeneralRegistration =
+        workflow.department_code === "general-practice" && workflow.stage_code === "registration";
+      const isDoctorStage =
+        workflow.department_code === "general-practice" && workflow.stage_code === "doctor";
+      const isSingleStageReception =
+        ["laboratory", "radiology"].includes(workflow.department_code) &&
+        workflow.stage_code === "reception";
+
+      const allowedOutcomes = isGeneralRegistration && isStaff
+        ? ["refer", "no_show"]
+        : isDoctorStage && isDoctor
+          ? ["served", "no_show"]
+          : isSingleStageReception && isStaff
+            ? ["served"]
+            : [];
+
+      if (!allowedOutcomes.includes(input.data.outcome)) {
+        await connection.rollback();
+        response.status(403).json({
+          error: "OUTCOME_NOT_ALLOWED_FOR_STAGE",
+          message: "این نتیجه برای نقش کاربری یا مرحله فعلی مجاز نیست."
         });
         return;
       }
@@ -227,9 +278,9 @@ router.post(
       }
 
       const isNoShow = input.data.outcome === "no_show";
-      const nextStatus = isNoShow ? "completed" : "cancelled";
-      const eventType = isNoShow ? "no_show" : "rejected";
-      const completionOutcome = isNoShow ? "no_show" : "rejected";
+      const nextStatus = "completed";
+      const eventType = isNoShow ? "no_show" : "completed";
+      const completionOutcome = isNoShow ? "no_show" : "served";
 
       await connection.execute(
         `UPDATE tickets
@@ -270,8 +321,8 @@ router.post(
           completionOutcome
         },
         message: isNoShow
-          ? "عدم مراجعه ثبت شد؛ نوبت وارد صف مرحله بعد نمی‌شود."
-          : "رد پذیرش ثبت شد؛ نوبت وارد صف مرحله بعد نمی‌شود."
+          ? "عدم مراجعه ثبت شد؛ نوبت مختومه شد."
+          : "انجام خدمت ثبت شد؛ نوبت مختومه شد."
       });
     } catch (error) {
       await connection.rollback();
