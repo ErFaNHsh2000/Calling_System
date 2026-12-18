@@ -39,7 +39,7 @@ router.use(authenticate, requireRoles("admin"));
 const usernameSchema = z.string().trim().min(3).max(100).regex(/^[A-Za-z0-9._-]+$/);
 const displayNameSchema = z.string().trim().min(1).max(150);
 const passwordSchema = z.string().min(12).max(200);
-const servicePointIdsSchema = z.array(z.number().int().positive()).max(50);
+const servicePointIdsSchema = z.array(z.number().int().positive()).max(50).refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate service point IDs are not allowed." });
 
 const createUserSchema = z.object({
   username: usernameSchema,
@@ -114,6 +114,7 @@ async function assertAdminWillRemain(
   connection: import("mysql2/promise").PoolConnection,
   targetUserId: number,
   nextRoleCode: string | null,
+  currentIsActive: boolean,
   nextIsActive: boolean
 ): Promise<void> {
   const [currentRoles] = await connection.execute<Array<RowDataPacket & { code: string }>>(
@@ -125,7 +126,7 @@ async function assertAdminWillRemain(
   const currentlyAdmin = currentRoles.some((role) => role.code === "admin");
   const remainsAdmin = nextRoleCode === null ? currentlyAdmin : nextRoleCode === "admin";
 
-  if (!currentlyAdmin || (remainsAdmin && nextIsActive)) return;
+  if (!currentlyAdmin || !currentIsActive || (remainsAdmin && nextIsActive)) return;
 
   const [rows] = await connection.execute<Array<RowDataPacket & { total: number }>>(
     `SELECT COUNT(DISTINCT u.id) AS total
@@ -140,6 +141,31 @@ async function assertAdminWillRemain(
     throw error;
   }
 }
+
+router.get("/options", async (_request, response) => {
+  const [roles] = await database.execute<RoleRow[]>(
+    "SELECT id, code, name FROM roles ORDER BY id"
+  );
+  const [servicePoints] = await database.execute<ServicePointRow[]>(
+    `SELECT sp.id, sp.code, sp.name, sp.department_id,
+            d.name AS department_name, ss.code AS stage_code, ss.name AS stage_name,
+            sp.point_type, sp.is_active
+     FROM service_points sp
+     JOIN departments d ON d.id = sp.department_id
+     JOIN service_stages ss ON ss.id = sp.stage_id
+     WHERE sp.is_active = 1 AND d.is_active = 1 AND ss.is_active = 1
+     ORDER BY d.display_order, sp.display_order, sp.id`
+  );
+  response.json({
+    roles: roles.map((role) => ({ id: role.id, code: role.code, name: role.name })),
+    servicePoints: servicePoints.map((point) => ({
+      id: point.id, code: point.code, name: point.name,
+      departmentId: point.department_id, departmentName: point.department_name,
+      stageCode: point.stage_code, stageName: point.stage_name,
+      pointType: point.point_type
+    }))
+  });
+});
 
 router.get("/", async (request, response) => {
   const activeFilter = request.query.active;
@@ -301,13 +327,13 @@ router.patch("/:userId", async (request, response) => {
 
     let nextRoleCode: string | null = null;
     if (input.data.roleCode !== undefined) {
-      await validateRoleAndPoints(
-        connection,
-        input.data.roleCode,
-        input.data.servicePointIds ?? []
-      );
+      const assignmentIds = input.data.servicePointIds ?? (await connection.execute<Array<RowDataPacket & { service_point_id: number }>>(
+        "SELECT service_point_id FROM user_service_points WHERE user_id = ?",
+        [userId]
+      ))[0].map((row) => row.service_point_id);
+      await validateRoleAndPoints(connection, input.data.roleCode, assignmentIds);
       nextRoleCode = input.data.roleCode;
-      await assertAdminWillRemain(connection, userId, nextRoleCode, Boolean(existing[0].is_active));
+      await assertAdminWillRemain(connection, userId, nextRoleCode, Boolean(existing[0].is_active), Boolean(existing[0].is_active));
       const [roleRows] = await connection.execute<RoleRow[]>(
         "SELECT id, code, name FROM roles WHERE code = ? LIMIT 1",
         [input.data.roleCode]
@@ -402,7 +428,7 @@ router.patch("/:userId/status", async (request, response) => {
       return;
     }
 
-    await assertAdminWillRemain(connection, userId, null, input.data.isActive);
+    await assertAdminWillRemain(connection, userId, null, Boolean(users[0].is_active), input.data.isActive);
     await connection.execute("UPDATE users SET is_active = ? WHERE id = ?", [input.data.isActive ? 1 : 0, userId]);
     if (!input.data.isActive) {
       await connection.execute(
