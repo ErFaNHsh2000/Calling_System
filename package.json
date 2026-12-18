@@ -1,0 +1,22 @@
+{
+  "name": "calling-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LAN-first clinic queue and patient calling system",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w @calling-system/api\" \"npm run dev -w @calling-system/web\"",
+    "build": "npm run build -w @calling-system/api && npm run build -w @calling-system/web",
+    "typecheck": "npm run typecheck -w @calling-system/api && npm run typecheck -w @calling-system/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
