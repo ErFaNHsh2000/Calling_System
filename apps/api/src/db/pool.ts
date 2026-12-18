@@ -1,12 +1,9 @@
+import { env } from "../config/env.js";
 import mysql from "mysql2/promise";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is not configured.");
-}
-
-const parsedUrl = new URL(databaseUrl);
+const parsedUrl = new URL(env.DATABASE_URL);
 const databaseName = decodeURIComponent(parsedUrl.pathname.replace(/^\//, ""));
+
 if (!databaseName) {
   throw new Error("DATABASE_URL must include a database name.");
 }
