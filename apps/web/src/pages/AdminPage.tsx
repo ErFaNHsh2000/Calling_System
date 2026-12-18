@@ -260,7 +260,7 @@ export default function AdminPage() {
             >
               <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.label}</span>
-              {!["dashboard", "departments", "service-points"].includes(item.id) && <small>به‌زودی</small>}
+              {!["dashboard", "departments", "service-points", "users"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
