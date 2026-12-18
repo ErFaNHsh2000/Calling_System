@@ -49,6 +49,7 @@ export default function DisplayPage() {
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const [audioReady, setAudioReady] = useState(false);
+  const [hasReceivedSnapshot, setHasReceivedSnapshot] = useState(false);
   const hasLoadedSnapshot = useRef(false);
   const previousCallKeys = useRef<Set<string>>(new Set());
 
@@ -58,6 +59,7 @@ export default function DisplayPage() {
       if (!response.ok) throw new Error("Display snapshot request failed");
       const data = (await response.json()) as DisplaySnapshot;
       setSnapshot({ ...data, settings: data.settings ?? DEFAULT_SETTINGS });
+      setHasReceivedSnapshot(true);
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -87,7 +89,7 @@ export default function DisplayPage() {
   }, []);
 
   useEffect(() => {
-    if (loadError) return;
+    if (loadError || !hasReceivedSnapshot) return;
     if (!hasLoadedSnapshot.current) {
       previousCallKeys.current = new Set(snapshot.calls.map((call) => `${call.ticketId}:${call.servicePoint.id}`));
       hasLoadedSnapshot.current = true;
@@ -108,7 +110,7 @@ export default function DisplayPage() {
     announcement.volume = Math.max(0, Math.min(1, snapshot.settings.voiceVolume));
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(announcement);
-  }, [snapshot.calls, snapshot.settings, audioReady, loadError]);
+  }, [snapshot.calls, snapshot.settings, audioReady, loadError, hasReceivedSnapshot]);
 
   const hasOpenDay = snapshot.serviceDay?.status === "open";
   const settings = snapshot.settings ?? DEFAULT_SETTINGS;
