@@ -17,9 +17,16 @@ type OperatorState = {
 
 const TOKEN_KEY = "calling-system-access-token";
 
+const LOGIN_OPTIONS = [
+  { label: "پذیرش آزمایشگاه", username: "lab.reception" },
+  { label: "پذیرش رادیولوژی", username: "radiology.reception" },
+  { label: "دکتر عمومی", username: "doctor.room1" },
+  { label: "ادمین", username: "clinicadmin" }
+];
+
 export default function OperatorPage() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(LOGIN_OPTIONS[0]!.username);
   const [password, setPassword] = useState("");
   const [servicePoints, setServicePoints] = useState<ServicePoint[]>([]);
   const [selectedPointId, setSelectedPointId] = useState("");
@@ -159,8 +166,22 @@ export default function OperatorPage() {
           <h2>ورود کارکنان</h2>
           <p>برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
           <form onSubmit={submitLogin} className="operator-form">
-            <label>نام کاربری
-              <input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
+            <label>نوع حساب کاربری
+              <select
+                autoComplete="username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setServicePoints([]);
+                  setSelectedPointId("");
+                  setError("");
+                }}
+                required
+              >
+                {LOGIN_OPTIONS.map((option) => (
+                  <option key={option.username} value={option.username}>{option.label}</option>
+                ))}
+              </select>
             </label>
             <label>رمز عبور
               <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
