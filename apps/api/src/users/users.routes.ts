@@ -38,7 +38,7 @@ router.use(authenticate, requireRoles("admin"));
 
 const usernameSchema = z.string().trim().min(3).max(100).regex(/^[A-Za-z0-9._-]+$/);
 const displayNameSchema = z.string().trim().min(1).max(150);
-const passwordSchema = z.string().min(12).max(200);
+const passwordSchema = z.string().min(5).max(200);
 const servicePointIdsSchema = z.array(z.number().int().positive()).max(50).refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate service point IDs are not allowed." });
 
 const createUserSchema = z.object({
