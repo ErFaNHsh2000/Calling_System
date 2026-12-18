@@ -18,8 +18,7 @@ type DisplayCall = {
 
 type DisplayQueue = {
   group: { id: number; name: string };
-  waitingCount: number;
-  nextNumbers: Array<{ stageTicketNumber: number; departmentName: string; stageName: string }>;
+  lastCalledNumber: number | null;
 };
 
 type DisplaySlide = {
@@ -164,21 +163,13 @@ export default function DisplayPage() {
           <section className="queues-section queues-section-managed">
             <div className="queues-grid queues-grid-managed">
               {snapshot.queues.map((queue) => (
-                <article className="queue-card queue-card-managed" key={queue.group.id}>
+                <article className="queue-card queue-card-managed queue-card-latest" key={queue.group.id}>
                   <div className="queue-card-heading">
                     <strong>{queue.group.name}</strong>
-                    <span>{queue.waitingCount.toLocaleString("fa-IR")} نفر در انتظار</span>
                   </div>
-                  {queue.nextNumbers.length ? (
-                    <div className="queue-number-list">
-                      {queue.nextNumbers.map((ticket, index) => (
-                        <div className="queue-number-item" key={`${queue.group.id}-${ticket.stageTicketNumber}-${ticket.stageName}-${index}`}>
-                          <strong>{ticket.stageTicketNumber.toLocaleString("fa-IR")}</strong>
-                          <small>{ticket.stageName}</small>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <p className="queue-group-empty">در حال حاضر نوبتی در انتظار نیست.</p>}
+                  <div className="queue-latest-number" aria-label="آخرین شماره فراخوان‌شده">
+                    {queue.lastCalledNumber === null ? "—" : queue.lastCalledNumber.toLocaleString("fa-IR")}
+                  </div>
                 </article>
               ))}
               {!snapshot.queues.length && <div className="display-empty">هیچ گروه نمایشی فعالی برای نمایش ثبت نشده است.</div>}
