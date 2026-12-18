@@ -1,4 +1,5 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config({ path: "../.env" });
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
