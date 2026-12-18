@@ -238,17 +238,25 @@ router.get("/public/display", async (_request, response) => {
   );
 
   const [nextRows] = await database.execute<RowDataPacket[]>(
-    `SELECT dg.id AS group_id, t.stage_ticket_number,
-            d.name AS department_name, ss.name AS stage_name,
-            ss.stage_order, d.display_order
-     FROM tickets t
-     JOIN departments d ON d.id = t.department_id AND d.is_active = 1
-     JOIN service_stages ss ON ss.id = t.current_stage_id AND ss.is_active = 1
-     JOIN display_groups dg ON dg.id = ss.display_group_id AND dg.is_active = 1
-     WHERE t.service_day_id = ? AND t.status = 'waiting'
-       AND EXISTS (SELECT 1 FROM service_points sp WHERE sp.stage_id = ss.id AND sp.is_active = 1)
-     ORDER BY dg.display_order, d.display_order, ss.stage_order, t.stage_ticket_number, t.id
-     LIMIT 60`,
+    `SELECT queued.group_id, queued.stage_ticket_number,
+            queued.department_name, queued.stage_name
+     FROM (
+       SELECT dg.id AS group_id, t.stage_ticket_number,
+              d.name AS department_name, ss.name AS stage_name,
+              dg.display_order, d.display_order AS department_order, ss.stage_order,
+              ROW_NUMBER() OVER (
+                PARTITION BY dg.id
+                ORDER BY d.display_order, ss.stage_order, t.stage_ticket_number, t.id
+              ) AS group_position
+       FROM tickets t
+       JOIN departments d ON d.id = t.department_id AND d.is_active = 1
+       JOIN service_stages ss ON ss.id = t.current_stage_id AND ss.is_active = 1
+       JOIN display_groups dg ON dg.id = ss.display_group_id AND dg.is_active = 1
+       WHERE t.service_day_id = ? AND t.status = 'waiting'
+         AND EXISTS (SELECT 1 FROM service_points sp WHERE sp.stage_id = ss.id AND sp.is_active = 1)
+     ) queued
+     WHERE queued.group_position <= 8
+     ORDER BY queued.display_order, queued.department_order, queued.stage_order, queued.stage_ticket_number`,
     [serviceDay.id]
   );
 
