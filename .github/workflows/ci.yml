@@ -17,8 +17,29 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck and build
+    name: Typecheck, build and API integration tests
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: calling_system_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      PORT: 4100
+      WEB_ORIGIN: http://localhost:5173
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/calling_system_test
+      CLINIC_TIMEZONE: Asia/Tehran
+      AUTH_JWT_SECRET: integration-test-secret-at-least-32-characters-long
+      TEST_API_URL: http://127.0.0.1:4100
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,3 +58,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Prepare isolated test database
+        run: npm run db:migrate -w @calling-system/api
+
+      - name: Run API integration tests
+        run: npm run test:integration -w @calling-system/api
