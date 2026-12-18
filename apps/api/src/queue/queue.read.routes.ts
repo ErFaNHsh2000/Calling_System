@@ -184,9 +184,9 @@ router.get("/public/display", async (_request, response) => {
   const settings = settingsRow ? {
     showClock: Boolean(settingsRow.show_clock),
     showWaitingQueues: Boolean(settingsRow.show_waiting_queues),
-    voiceAnnouncementsEnabled: Boolean(settingsRow.voice_announcements_enabled),
+    voiceAnnouncementsEnabled: true,
     voiceVolume: Number(settingsRow.voice_volume)
-  } : { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: false, voiceVolume: 0.8 };
+  } : { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: true, voiceVolume: 0.8 };
 
   const serviceDay = await findCurrentServiceDay();
   if (!serviceDay || serviceDay.status !== "open") {
