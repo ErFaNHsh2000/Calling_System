@@ -12,7 +12,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().refine((value) => value.startsWith("mysql://"), {
     message: "DATABASE_URL must use the mysql:// protocol."
   }),
-  CLINIC_TIMEZONE: z.string().default("Asia/Tehran")
+  CLINIC_TIMEZONE: z.string().default("Asia/Tehran"),
+  AUTH_JWT_SECRET: z.string().min(32, "AUTH_JWT_SECRET must contain at least 32 characters.")
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
