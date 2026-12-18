@@ -50,3 +50,27 @@ The migration creates the initial roles, departments, and workflow stages. Servi
 ## General Practice ticket flow
 
 A General Practice patient receives one ticket number at the kiosk. The ticket first enters the General Reception stage. When reception completes its stage, the same ticket number moves to the Doctor stage. No second ticket is issued for the doctor visit.
+
+## Authentication bootstrap (local development)
+
+1. Add a private `AUTH_JWT_SECRET` value to the root `.env`. Generate one with:
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+   ```
+   Do not commit the real `.env` file or share the secret.
+2. Install the newly added API dependencies from the repository root:
+   ```bash
+   npm install
+   ```
+3. Apply pending database migrations:
+   ```bash
+   npm run db:migrate -w @calling-system/api
+   ```
+4. Create the first administrator (the password is entered without echoing):
+   ```bash
+   npm run admin:create -w @calling-system/api
+   ```
+   This command refuses to create another initial administrator once an admin role is assigned.
+5. Start the API and use `POST /api/auth/login`, `GET /api/auth/me`, and `POST /api/auth/logout`.
+
+Access tokens expire after eight hours. Logout revokes the persisted server-side session.
