@@ -222,57 +222,41 @@ router.get("/public/display", async (_request, response) => {
 
   const [queueRows] = await database.execute<RowDataPacket[]>(
     `SELECT dg.id AS group_id, dg.name AS group_name, dg.display_order,
-            COUNT(DISTINCT t.id) AS waiting_count
+            latest.stage_ticket_number AS last_called_number
      FROM display_groups dg
-     JOIN service_stages ss ON ss.display_group_id = dg.id AND ss.is_active = 1
-     JOIN departments d ON d.id = ss.department_id AND d.is_active = 1
-     JOIN service_points sp ON sp.stage_id = ss.id AND sp.is_active = 1
-     LEFT JOIN tickets t
-       ON t.service_day_id = ? AND t.department_id = d.id
-       AND t.current_stage_id = ss.id AND t.status = 'waiting'
+     LEFT JOIN (
+       SELECT recent.group_id, recent.stage_ticket_number
+       FROM (
+         SELECT ss.display_group_id AS group_id, t.stage_ticket_number,
+                ROW_NUMBER() OVER (
+                  PARTITION BY ss.display_group_id
+                  ORDER BY e.created_at DESC, e.id DESC
+                ) AS group_position
+         FROM ticket_events e
+         JOIN tickets t ON t.id = e.ticket_id
+         JOIN service_stages ss ON ss.id = e.from_stage_id AND ss.is_active = 1
+         JOIN display_groups active_group ON active_group.id = ss.display_group_id AND active_group.is_active = 1
+         JOIN departments d ON d.id = ss.department_id AND d.is_active = 1
+         JOIN service_points sp ON sp.id = e.service_point_id AND sp.is_active = 1
+         WHERE t.service_day_id = ? AND e.event_type IN ('called', 'repeated')
+       ) recent
+       WHERE recent.group_position = 1
+     ) latest ON latest.group_id = dg.id
      WHERE dg.is_active = 1
-     GROUP BY dg.id, dg.name, dg.display_order
+       AND EXISTS (
+         SELECT 1
+         FROM service_stages ss
+         JOIN departments d ON d.id = ss.department_id AND d.is_active = 1
+         JOIN service_points sp ON sp.stage_id = ss.id AND sp.is_active = 1
+         WHERE ss.display_group_id = dg.id AND ss.is_active = 1
+       )
      ORDER BY dg.display_order, dg.id`,
     [serviceDay.id]
   );
 
-  const [nextRows] = await database.execute<RowDataPacket[]>(
-    `SELECT queued.group_id, queued.stage_ticket_number,
-            queued.department_name, queued.stage_name
-     FROM (
-       SELECT dg.id AS group_id, t.stage_ticket_number,
-              d.name AS department_name, ss.name AS stage_name,
-              dg.display_order, d.display_order AS department_order, ss.stage_order,
-              ROW_NUMBER() OVER (
-                PARTITION BY dg.id
-                ORDER BY d.display_order, ss.stage_order, t.stage_ticket_number, t.id
-              ) AS group_position
-       FROM tickets t
-       JOIN departments d ON d.id = t.department_id AND d.is_active = 1
-       JOIN service_stages ss ON ss.id = t.current_stage_id AND ss.is_active = 1
-       JOIN display_groups dg ON dg.id = ss.display_group_id AND dg.is_active = 1
-       WHERE t.service_day_id = ? AND t.status = 'waiting'
-         AND EXISTS (SELECT 1 FROM service_points sp WHERE sp.stage_id = ss.id AND sp.is_active = 1)
-     ) queued
-     WHERE queued.group_position <= 8
-     ORDER BY queued.display_order, queued.department_order, queued.stage_order, queued.stage_ticket_number`,
-    [serviceDay.id]
-  );
-
-  const nextByGroup = new Map<number, Array<{ stageTicketNumber: number; departmentName: string; stageName: string }>>();
-  for (const row of nextRows) {
-    const list = nextByGroup.get(Number(row.group_id)) ?? [];
-    if (list.length < 8) list.push({
-      stageTicketNumber: Number(row.stage_ticket_number),
-      departmentName: String(row.department_name),
-      stageName: String(row.stage_name)
-    });
-    nextByGroup.set(Number(row.group_id), list);
-  }
   const queues = queueRows.map((row) => ({
     group: { id: Number(row.group_id), name: String(row.group_name) },
-    waitingCount: Number(row.waiting_count),
-    nextNumbers: nextByGroup.get(Number(row.group_id)) ?? []
+    lastCalledNumber: row.last_called_number === null ? null : Number(row.last_called_number)
   }));
 
   response.json({
