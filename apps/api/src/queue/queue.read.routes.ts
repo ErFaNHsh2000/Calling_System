@@ -47,7 +47,6 @@ interface DisplayRow extends RowDataPacket {
   service_point_name: string;
   ticket_id: number | null;
   stage_ticket_number: number | null;
-  waiting_count: number;
 }
 
 const router = Router();
@@ -175,7 +174,7 @@ router.get(
 );
 
 // Public snapshot for the clinic hall display. Queue cards are grouped dynamically;
- // active calls retain the exact service-point destination for voice announcements.
+// active calls retain the exact service-point destination for voice announcements.
 router.get("/public/display", async (_request, response) => {
   const [settingsRows] = await database.execute<DisplaySettingsRow[]>(
     "SELECT show_clock, show_waiting_queues, voice_announcements_enabled, voice_volume FROM display_settings WHERE id = 1"
