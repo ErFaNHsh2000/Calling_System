@@ -15,6 +15,8 @@ type User = {
   servicePoints: ServicePointOption[]; lastLoginAt: string | null;
 };
 type UserDraft = { username: string; displayName: string; password: string; roleCode: string; servicePointIds: number[] };
+type DisplaySettings = { showClock: boolean; showWaitingQueues: boolean; voiceAnnouncementsEnabled: boolean; voiceVolume: number };
+const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { showClock: true, showWaitingQueues: true, voiceAnnouncementsEnabled: false, voiceVolume: 0.8 };
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
@@ -50,6 +52,7 @@ export default function AdminPage() {
   const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string; pointType: "reception" | "room" | "other" }>>({});
   const [saving, setSaving] = useState(false);
   const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, { name: string; description: string }>>({});
+  const [displaySettings, setDisplaySettings] = useState<DisplaySettings>(DEFAULT_DISPLAY_SETTINGS);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -70,15 +73,17 @@ export default function AdminPage() {
     setBusy(true);
     setError("");
     try {
-      const [departmentData, userData, optionsData] = await Promise.all([
+      const [departmentData, userData, optionsData, settingsData] = await Promise.all([
         request("/api/admin/departments"),
         request("/api/admin/users"),
-        request("/api/admin/users/options")
+        request("/api/admin/users/options"),
+        request("/api/admin/display-settings")
       ]);
       setDepartments(departmentData.departments ?? []);
       setUsers(userData.users ?? []);
       setRoleOptions(optionsData.roles ?? []);
       setServicePointOptions(optionsData.servicePoints ?? []);
+      setDisplaySettings(settingsData.settings ?? DEFAULT_DISPLAY_SETTINGS);
       setLoaded(true);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "خطا در دریافت اطلاعات پنل.";
@@ -184,6 +189,10 @@ export default function AdminPage() {
 
   async function toggleServicePoint(point: ServicePoint) {
     await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { isActive: !point.isActive }));
+  }
+
+  async function saveDisplaySettings() {
+    await mutate(() => request("/api/admin/display-settings", "PATCH", displaySettings));
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -343,7 +352,7 @@ export default function AdminPage() {
             >
               <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.label}</span>
-              {!["dashboard", "departments", "service-points", "users"].includes(item.id) && <small>به‌زودی</small>}
+              {!["dashboard", "departments", "service-points", "users", "display"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
@@ -554,6 +563,41 @@ export default function AdminPage() {
                 </article>
               ))}
               {!users.length && loaded && <p className="admin-empty">هنوز کاربری ثبت نشده است.</p>}
+            </div>
+          </div>
+        ) : activeSection === "display" ? (
+          <div className="admin-management-page">
+            <div className="admin-section-title">
+              <div><h2>تنظیمات نمایشگر سالن</h2><p>کنترل محتوای نمایشگر و اعلان صوتی نوبت‌های فراخوان‌شده</p></div>
+              <button type="button" onClick={() => void loadDashboard()} disabled={busy}>بارگذاری مجدد</button>
+            </div>
+            {error && <div className="admin-error" role="alert">{error}</div>}
+            <section className="admin-panel-card admin-display-settings">
+              <h3>محتوای نمایشگر</h3>
+              <label className="admin-setting-row">
+                <span><strong>نمایش ساعت</strong><small>ساعت زنده در بالای نمایشگر سالن نشان داده شود.</small></span>
+                <input type="checkbox" checked={displaySettings.showClock} onChange={(event) => setDisplaySettings((current) => ({ ...current, showClock: event.target.checked }))} />
+              </label>
+              <label className="admin-setting-row">
+                <span><strong>نمایش وضعیت صف‌ها</strong><small>تعداد افراد منتظر در هر محل خدمت نمایش داده شود.</small></span>
+                <input type="checkbox" checked={displaySettings.showWaitingQueues} onChange={(event) => setDisplaySettings((current) => ({ ...current, showWaitingQueues: event.target.checked }))} />
+              </label>
+            </section>
+            <section className="admin-panel-card admin-display-settings">
+              <h3>اعلان صوتی</h3>
+              <label className="admin-setting-row">
+                <span><strong>خواندن صوتی نوبت جدید</strong><small>با فراخوان نوبت جدید، شماره نوبت و محل مراجعه با صدای مرورگر اعلام می‌شود.</small></span>
+                <input type="checkbox" checked={displaySettings.voiceAnnouncementsEnabled} onChange={(event) => setDisplaySettings((current) => ({ ...current, voiceAnnouncementsEnabled: event.target.checked }))} />
+              </label>
+              <label className="admin-volume-setting">
+                <span><strong>بلندی صدا</strong><b>{Math.round(displaySettings.voiceVolume * 100).toLocaleString("fa-IR")}٪</b></span>
+                <input type="range" min="0" max="100" step="5" value={Math.round(displaySettings.voiceVolume * 100)} onChange={(event) => setDisplaySettings((current) => ({ ...current, voiceVolume: Number(event.target.value) / 100 }))} />
+              </label>
+              <p className="admin-form-note">برای پخش صدا، در خود صفحه نمایشگر نیز باید یک‌بار دکمه «فعال‌سازی صدای فراخوان» زده شود؛ این محدودیت امنیتی مرورگر است.</p>
+            </section>
+            <div className="admin-user-form-actions">
+              <button className="admin-primary-button" type="button" onClick={() => void saveDisplaySettings()} disabled={saving}>{saving ? "در حال ذخیره..." : "ذخیره تنظیمات نمایشگر"}</button>
+              <button type="button" onClick={() => setDisplaySettings(DEFAULT_DISPLAY_SETTINGS)} disabled={saving}>بازنشانی فرم</button>
             </div>
           </div>
         ) : (
