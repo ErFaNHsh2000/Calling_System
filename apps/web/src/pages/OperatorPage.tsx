@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { io } from "socket.io-client";
 
 type ServicePoint = { id: number; code: string; name: string; departmentName: string; pointType: string };
@@ -77,7 +77,7 @@ export default function OperatorPage() {
     setNotice("");
   }
 
-  async function submitLogin(event: React.FormEvent<HTMLFormElement>) {
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
