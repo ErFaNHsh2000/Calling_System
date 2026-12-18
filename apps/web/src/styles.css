@@ -502,3 +502,19 @@ button, input, select, textarea { font-family: inherit; }
 .admin-user-point-grid input { margin-top:3px; accent-color:var(--accent); }
 .admin-user-password-form input { min-width:190px; padding:8px 10px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); font:inherit; font-size:11px; }
 @media (max-width: 700px) { .admin-user-point-grid { grid-template-columns:1fr; } .admin-user-main > div { width:100%; } }
+
+
+/* Hall display controls */
+.display-audio-enable { padding:9px 13px; border:1px solid #0e7490; border-radius:10px; color:#ecfeff; background:#155e75; font:inherit; font-size:12px; cursor:pointer; }
+.display-audio-ready { color:#6ee7b7; font-size:12px; }
+.admin-display-settings { margin-top:16px; }
+.admin-display-settings h3 { margin:0 0 12px; font-size:14px; }
+.admin-setting-row { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:15px 0; border-top:1px solid var(--border); cursor:pointer; }
+.admin-setting-row > span { display:flex; flex-direction:column; gap:5px; }
+.admin-setting-row strong,.admin-volume-setting strong { color:var(--app-text); font-size:12px; }
+.admin-setting-row small { color:var(--muted); font-size:10px; line-height:1.8; }
+.admin-setting-row input { width:18px; height:18px; accent-color:var(--accent); flex:0 0 auto; }
+.admin-volume-setting { display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--border); }
+.admin-volume-setting span { display:flex; justify-content:space-between; align-items:center; }
+.admin-volume-setting b { color:var(--accent); font-size:12px; }
+.admin-volume-setting input { width:100%; accent-color:var(--accent); }
