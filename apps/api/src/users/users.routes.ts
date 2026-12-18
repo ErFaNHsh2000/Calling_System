@@ -369,6 +369,13 @@ router.patch("/:userId", async (request, response) => {
       }
     }
 
+    if (input.data.roleCode !== undefined || input.data.servicePointIds !== undefined) {
+      await connection.execute(
+        "UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP(3) WHERE user_id = ? AND revoked_at IS NULL",
+        [userId]
+      );
+    }
+
     await connection.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'user_updated', 'user', ?, ?)",
       [request.auth!.id, userId, JSON.stringify(input.data)]
