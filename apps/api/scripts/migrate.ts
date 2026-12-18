@@ -34,12 +34,12 @@ try {
   `);
 
   const filename = "001_initial_schema.sql";
-  const [rows] = await connection.execute<mysql.RowDataPacket[]>(
+  const [rows] = await connection.execute(
     "SELECT filename FROM schema_migrations WHERE filename = ?",
     [filename]
   );
 
-  if (rows.length > 0) {
+  if (Array.isArray(rows) && rows.length > 0) {
     console.log(`Migration already applied: ${filename}`);
   } else {
     const migrationPath = fileURLToPath(
