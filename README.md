@@ -34,3 +34,19 @@ The project will be organized as a workspace with separate web and API applicati
 ## Development status
 
 Project bootstrap and architecture are being established. Hardware-specific printer integration and final audio voice assets will be selected after the actual devices and environment are confirmed.
+
+## Database setup (initial)
+
+Requirements: Node.js 22+ and MySQL 8.0.16+.
+
+1. Create an empty database named `calling_system` with `utf8mb4` character set.
+2. Copy the root `.env.example` to `.env` and update `DATABASE_URL` with the local MySQL username/password.
+3. From the repository root, run `npm install`.
+4. Apply the initial schema with `npm run db:migrate -w @calling-system/api`.
+5. Start both applications with `npm run dev`.
+
+The migration creates the initial roles, departments, and workflow stages. Service points and staff accounts will be configured through the admin workspace in a later implementation step.
+
+## General Practice ticket flow
+
+A General Practice patient receives one ticket number at the kiosk. The ticket first enters the General Reception stage. When reception completes its stage, the same ticket number moves to the Doctor stage. No second ticket is issued for the doctor visit.
