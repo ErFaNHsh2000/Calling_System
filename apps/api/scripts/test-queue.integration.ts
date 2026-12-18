@@ -108,7 +108,9 @@ async function seedFixtures() {
   const passwordHash = await bcrypt.hash(testPassword, 12);
   const users = [
     { username: "it.general.reception", name: "Integration Reception", role: "staff", point: "it-reception" },
-    { username: "it.doctor", name: "Integration Doctor", role: "doctor", point: "it-doctor" }
+    { username: "it.doctor", name: "Integration Doctor", role: "doctor", point: "it-doctor" },
+    { username: "it.lab.reception", name: "Integration Lab Reception", role: "staff", point: "it-lab" },
+    { username: "it.radiology.reception", name: "Integration Radiology Reception", role: "staff", point: "it-radiology" }
   ];
 
   const userIds = new Map<string, number>();
@@ -141,7 +143,9 @@ async function seedFixtures() {
 
   return {
     receptionPointId: pointIds.get("it-reception")!,
-    doctorPointId: pointIds.get("it-doctor")!
+    doctorPointId: pointIds.get("it-doctor")!,
+    labPointId: pointIds.get("it-lab")!,
+    radiologyPointId: pointIds.get("it-radiology")!
   };
 }
 
@@ -296,10 +300,61 @@ try {
   assert.equal(noShow.body.ticket.status, "completed");
   assert.equal(noShow.body.ticket.completionOutcome, "no_show");
 
+  const singleStageCases = [
+    { departmentCode: "laboratory", username: "it.lab.reception", pointId: fixtures.labPointId },
+    { departmentCode: "radiology", username: "it.radiology.reception", pointId: fixtures.radiologyPointId }
+  ];
+
+  for (const testCase of singleStageCases) {
+    const issuedSingleStage = await api("/api/queue/tickets", {
+      method: "POST",
+      body: { departmentCode: testCase.departmentCode }
+    });
+    assert.equal(issuedSingleStage.status, 201, JSON.stringify(issuedSingleStage.body));
+    assert.equal(issuedSingleStage.body.ticket.ticketNumber, 1);
+    const singleStageTicketId = issuedSingleStage.body.ticket.id;
+
+    const login = await api("/api/auth/login", {
+      method: "POST",
+      body: {
+        username: testCase.username,
+        password: testPassword,
+        servicePointId: testCase.pointId
+      }
+    });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    const token = login.body.accessToken as string;
+
+    const call = await api("/api/queue/call-next", {
+      method: "POST",
+      token
+    });
+    assert.equal(call.status, 200, JSON.stringify(call.body));
+    assert.equal(call.body.ticket.id, singleStageTicketId);
+
+    const forbiddenNoShow = await api(`/api/queue/tickets/${singleStageTicketId}/stage-outcome`, {
+      method: "POST",
+      token,
+      body: { outcome: "no_show" }
+    });
+    assert.equal(forbiddenNoShow.status, 403, JSON.stringify(forbiddenNoShow.body));
+    assert.equal(forbiddenNoShow.body.error, "OUTCOME_NOT_ALLOWED_FOR_STAGE");
+
+    const servedSingleStage = await api(`/api/queue/tickets/${singleStageTicketId}/stage-outcome`, {
+      method: "POST",
+      token,
+      body: { outcome: "served" }
+    });
+    assert.equal(servedSingleStage.status, 200, JSON.stringify(servedSingleStage.body));
+    assert.equal(servedSingleStage.body.ticket.status, "completed");
+    assert.equal(servedSingleStage.body.ticket.completionOutcome, "served");
+  }
+
   console.log("PASS: public ticket issuance and independent stage numbering");
   console.log("PASS: reception login, call-next and repeat-current");
   console.log("PASS: referral to doctor queue and doctor completion");
   console.log("PASS: reception no-show closes the ticket without referral");
+  console.log("PASS: laboratory and radiology accept only the served outcome");
   console.log("PASS: authentication is required for queue operations");
 } finally {
   if (apiProcess && apiProcess.exitCode === null) {
