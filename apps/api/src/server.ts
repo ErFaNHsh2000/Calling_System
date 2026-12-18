@@ -1,23 +1,17 @@
-import dotenv from "dotenv";
-import { fileURLToPath } from "node:url";
-
-const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
-dotenv.config({ path: envPath });
+import { env } from "./config/env.js";
 import http from "node:http";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { Server as SocketIOServer } from "socket.io";
+import { database } from "./db/pool.js";
 
 const app = express();
 const server = http.createServer(app);
 
-const port = Number(process.env.PORT ?? 4000);
-const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
-
 app.use(helmet());
-app.use(cors({ origin: webOrigin }));
-app.use(express.json());
+app.use(cors({ origin: env.WEB_ORIGIN }));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
@@ -27,9 +21,28 @@ app.get("/api/health", (_request, response) => {
   });
 });
 
+app.get("/api/health/ready", async (_request, response) => {
+  try {
+    await database.query("SELECT 1");
+    response.status(200).json({
+      status: "ready",
+      service: "calling-system-api",
+      database: "connected",
+      timestamp: new Date().toISOString()
+    });
+  } catch {
+    response.status(503).json({
+      status: "not_ready",
+      service: "calling-system-api",
+      database: "unavailable",
+      timestamp: new Date().toISOString()
+    });
+  }
+});
+
 const io = new SocketIOServer(server, {
   cors: {
-    origin: webOrigin,
+    origin: env.WEB_ORIGIN,
     methods: ["GET", "POST"]
   }
 });
@@ -40,6 +53,18 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`Calling System API listening on http://0.0.0.0:${port}`);
+server.listen(env.PORT, "0.0.0.0", () => {
+  console.log(`Calling System API listening on http://0.0.0.0:${env.PORT}`);
 });
+
+async function shutdown(signal: string) {
+  console.log(`${signal} received. Shutting down Calling System API...`);
+  io.close();
+  server.close(async () => {
+    await database.end();
+    process.exit(0);
+  });
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
