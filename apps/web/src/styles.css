@@ -518,3 +518,35 @@ button, input, select, textarea { font-family: inherit; }
 .admin-volume-setting span { display:flex; justify-content:space-between; align-items:center; }
 .admin-volume-setting b { color:var(--accent); font-size:12px; }
 .admin-volume-setting input { width:100%; accent-color:var(--accent); }
+
+
+/* Public ticket issuance kiosk */
+.ticket-shell { min-height:100vh; display:flex; flex-direction:column; gap:28px; width:min(100%,1050px); margin:0 auto; padding:clamp(22px,4vw,48px); direction:rtl; }
+.ticket-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:22px; border-bottom:1px solid var(--border); }
+.ticket-header h1 { margin:0; font-size:clamp(25px,3vw,38px); }
+.ticket-header p:last-child { margin:9px 0 0; color:var(--muted); }
+.ticket-header a { padding:10px 14px; border:1px solid var(--border); border-radius:10px; color:var(--app-text); text-decoration:none; background:var(--surface); }
+.ticket-eyebrow { margin:0 0 9px; color:#38bdf8; font-size:11px; font-weight:800; letter-spacing:.16em; }
+.ticket-panel { padding:clamp(18px,3vw,30px); border:1px solid var(--border); border-radius:20px; background:var(--surface); box-shadow:var(--glass-shadow); }
+.ticket-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
+.ticket-panel-heading h2 { margin:0 0 7px; font-size:21px; }
+.ticket-panel-heading p { margin:0; color:var(--muted); font-size:13px; }
+.ticket-refresh { padding:9px 13px; border:1px solid var(--border); border-radius:9px; color:var(--app-text); background:var(--surface-soft); font:inherit; cursor:pointer; }
+.ticket-department-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:13px; }
+.ticket-department { min-height:105px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:10px; padding:18px; border:1px solid var(--border); border-radius:14px; color:var(--app-text); background:var(--surface-soft); text-align:right; font:inherit; cursor:pointer; transition:border-color .15s,background .15s; }
+.ticket-department span { font-size:17px; font-weight:700; }
+.ticket-department small { color:var(--muted); font-size:11px; }
+.ticket-department.selected { border:2px solid #0ea5e9; background:rgb(14 165 233 / 12%); }
+.ticket-submit { width:100%; min-height:54px; margin-top:24px; border:0; border-radius:12px; color:white; background:linear-gradient(110deg,#0369a1,#0891b2); font:inherit; font-size:16px; font-weight:800; cursor:pointer; }
+.ticket-submit:disabled { opacity:.45; cursor:not-allowed; }
+.ticket-empty { padding:28px 16px; border:1px dashed var(--border); border-radius:12px; color:var(--muted); text-align:center; line-height:2; }
+.ticket-error { margin-top:16px; padding:12px 14px; border:1px solid #991b1b; border-radius:10px; color:#fecaca; background:#450a0a; line-height:1.8; }
+.ticket-success { width:min(100%,560px); margin:3vh auto; padding:clamp(26px,5vw,46px); display:flex; flex-direction:column; align-items:center; gap:13px; border:1px solid #0e7490; border-radius:22px; background:var(--surface); text-align:center; box-shadow:var(--glass-shadow); }
+.ticket-success-mark { width:54px; height:54px; display:grid; place-items:center; border-radius:50%; color:#052e16; background:#86efac; font-size:30px; font-weight:900; }
+.ticket-success p { margin:4px 0 0; color:var(--muted); }
+.ticket-number { color:#fbbf24; font-size:clamp(76px,14vw,120px); line-height:1.2; }
+.ticket-success h2 { margin:0; font-size:22px; }
+.ticket-success span,.ticket-success small { color:var(--muted); }
+.ticket-success button { width:100%; min-height:48px; margin-top:12px; border:0; border-radius:10px; color:white; background:#0369a1; font:inherit; font-weight:700; cursor:pointer; }
+.ticket-footer { margin-top:auto; padding-top:18px; border-top:1px solid var(--border); color:var(--muted); font-size:12px; text-align:center; }
+@media(max-width:620px) { .ticket-header,.ticket-panel-heading { align-items:flex-start; flex-direction:column; } .ticket-header a { align-self:stretch; text-align:center; } .ticket-refresh { align-self:stretch; } }
