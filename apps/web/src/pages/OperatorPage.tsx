@@ -35,6 +35,7 @@ export default function OperatorPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -79,6 +80,7 @@ export default function OperatorPage() {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken("");
     setOperatorState(null);
+    setIsAdmin(false);
     setServicePoints([]);
     setSelectedPointId("");
     setPassword("");
@@ -119,7 +121,13 @@ export default function OperatorPage() {
   }
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setIsAdmin(false);
+      return;
+    }
+    void request("/api/auth/me")
+      .then((data) => setIsAdmin(Array.isArray(data?.user?.roles) && data.user.roles.includes("admin")))
+      .catch(() => setIsAdmin(false));
     void refresh();
     const socket = io({ transports: ["websocket", "polling"] });
     socket.on("queue:updated", () => void refresh());
@@ -159,7 +167,7 @@ export default function OperatorPage() {
           <h1>پنل مدیریت نوبت</h1>
           <p>پنل پذیرش و پزشک</p>
         </div>
-        <a href="/display">نمایشگر سالن</a>
+        {isAdmin && <a href="/display">نمایشگر سالن</a>}
       </header>
 
       {!token ? (
