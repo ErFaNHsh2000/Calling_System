@@ -94,14 +94,14 @@ export default function TicketPage() {
     };
 
     printWindow.addEventListener("afterprint", afterPrint);
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
     frame.onload = () => {
       setStatusMessage("نوبت صادر شد؛ در حال ارسال برگه به چاپگر...");
       printWindow.focus();
       printWindow.print();
     };
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
   }
 
   async function issueTicket(department: Department) {
