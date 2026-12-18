@@ -5,6 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { Server as SocketIOServer } from "socket.io";
 import { database } from "./db/pool.js";
+import { authRouter } from "./auth/auth.routes.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -12,6 +13,7 @@ const server = http.createServer(app);
 app.use(helmet());
 app.use(cors({ origin: env.WEB_ORIGIN }));
 app.use(express.json({ limit: "1mb" }));
+app.use("/api/auth", authRouter);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
