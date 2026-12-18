@@ -9,6 +9,7 @@ import { authRouter } from "./auth/auth.routes.js";
 import { usersRouter } from "./users/users.routes.js";
 import { departmentsRouter } from "./departments/departments.routes.js";
 import { queueRouter } from "./queue/queue.routes.js";
+import { queueOperationsRouter } from "./queue/queue.operations.routes.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -20,6 +21,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/admin/users", usersRouter);
 app.use("/api/admin/departments", departmentsRouter);
 app.use("/api/queue", queueRouter);
+app.use("/api/queue", queueOperationsRouter);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
