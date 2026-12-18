@@ -422,3 +422,55 @@ button, input, select, textarea { font-family: inherit; }
   .admin-department-row small { width:100%; margin-right:20px; }
   .admin-login-card { padding:25px 20px; }
 }
+
+
+/* Admin department and service-point management */
+.admin-management-page { display:flex; flex-direction:column; gap:16px; padding-top:24px; }
+.admin-form-card, .admin-management-card, .admin-service-point-card {
+  padding:20px; border:1px solid var(--border); border-radius:16px; background:var(--surface); box-shadow:var(--glass-shadow);
+}
+.admin-form-card h3, .admin-management-card h3 { margin:0 0 16px; font-size:15px; }
+.admin-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.admin-form-grid label { display:flex; flex-direction:column; gap:7px; color:var(--muted); font-size:11px; }
+.admin-form-grid label.wide { grid-column:1/-1; }
+.admin-form-grid input, .admin-add-forms input, .admin-add-forms select {
+  min-width:0; width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--border);
+  border-radius:9px; color:var(--app-text); background:var(--input-bg); font:inherit; font-size:11px;
+}
+.admin-form-note { color:var(--muted); font-size:10px; }
+.admin-primary-button, .admin-inline-actions button, .admin-point-row button, .admin-add-forms button, .admin-service-point-card button {
+  padding:8px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--app-text);
+  background:var(--glass-bg); font:inherit; font-size:10px; cursor:pointer;
+}
+.admin-primary-button { color:#fff; background:linear-gradient(120deg,#2563eb,#0e7490); }
+.admin-management-card { display:flex; flex-direction:column; gap:15px; }
+.admin-management-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.admin-management-card-head h3 { margin:5px 0; }
+.admin-management-card-head p { margin:0; color:var(--muted); font-size:10px; }
+.admin-code { color:var(--muted); font-size:10px; direction:ltr; display:inline-block; }
+.admin-inline-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.admin-stage-list { display:flex; flex-direction:column; gap:10px; }
+.admin-stage-block { padding:13px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); }
+.admin-stage-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:11px; }
+.admin-point-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); font-size:11px; }
+.admin-point-row small { margin-right:auto; color:var(--muted); font-size:9px; }
+.admin-add-forms { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.admin-add-forms form { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:13px; border:1px dashed var(--border); border-radius:12px; }
+.admin-add-forms h4 { flex:0 0 100%; margin:0 0 4px; font-size:11px; }
+.admin-add-forms input, .admin-add-forms select { flex:1 1 120px; }
+.admin-service-point-card { display:flex; align-items:center; gap:14px; }
+.admin-service-point-card > div { display:flex; flex-direction:column; gap:5px; margin-left:auto; }
+.admin-service-point-card strong { font-size:12px; }
+.admin-service-point-card small { color:var(--muted); font-size:10px; }
+.admin-management-page button:disabled { opacity:.55; cursor:wait; }
+@media (max-width:760px) {
+  .admin-management-card-head { flex-direction:column; }
+  .admin-add-forms { grid-template-columns:1fr; }
+}
+@media (max-width:520px) {
+  .admin-form-grid { grid-template-columns:1fr; }
+  .admin-form-grid label.wide { grid-column:auto; }
+  .admin-point-row { flex-wrap:wrap; }
+  .admin-point-row small { margin-right:0; }
+  .admin-service-point-card { flex-wrap:wrap; }
+}
