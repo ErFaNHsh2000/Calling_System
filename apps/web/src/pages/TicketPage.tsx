@@ -127,13 +127,6 @@ export default function TicketPage() {
 
   return (
     <main className="ticket-shell">
-      <header className="ticket-header">
-        <div>
-          <h1>صدور نوبت مراجع‌کننده</h1>
-          <p>لطفاً بخش مورد نظر را انتخاب کنید.</p>
-        </div>
-      </header>
-
       {issuingCode ? (
         <section className="ticket-progress" aria-live="polite">
           <div className="ticket-spinner" />
