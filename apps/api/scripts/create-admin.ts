@@ -4,6 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import bcrypt from "bcryptjs";
 import mysql from "mysql2/promise";
+import type { ResultSetHeader } from "mysql2";
 
 const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
 dotenv.config({ path: envPath });
@@ -95,7 +96,7 @@ try {
       "INSERT INTO users (username, password_hash, display_name) VALUES (?, ?, ?)",
       [username, passwordHash, displayName]
     );
-    const userId = (insertUser as mysql.ResultSetHeader).insertId;
+    const userId = (insertUser as ResultSetHeader).insertId;
     const [roleRows] = await connection.execute("SELECT id FROM roles WHERE code = 'admin' LIMIT 1");
     const roleId = (roleRows as Array<{ id: number }>)[0]?.id;
     if (!roleId) throw new Error("Admin role is missing. Run database migrations first.");
