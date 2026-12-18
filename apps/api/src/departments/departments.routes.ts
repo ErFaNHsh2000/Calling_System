@@ -11,7 +11,7 @@ interface DepartmentRow extends RowDataPacket {
 }
 interface StageRow extends RowDataPacket {
   id: number; department_id: number; code: string; name: string;
-  stage_order: number; is_active: number;
+  stage_order: number; is_active: number; display_group_id: number | null;
 }
 interface StageOrderRow extends RowDataPacket { next_order: number; }
 interface PointRow extends RowDataPacket {
@@ -84,14 +84,14 @@ router.get("/", async (_request, response) => {
     "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments ORDER BY display_order, id"
   );
   const [stages] = await database.execute<StageRow[]>(
-    "SELECT id, department_id, code, name, stage_order, is_active FROM service_stages ORDER BY department_id, stage_order"
+    "SELECT id, department_id, code, name, stage_order, is_active, display_group_id FROM service_stages ORDER BY department_id, stage_order"
   );
   const [points] = await database.execute<PointRow[]>(
     "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points ORDER BY department_id, display_order, id"
   );
   const stagesByDepartment = new Map<number, Array<{
     id: number; code: string; name: string; stageOrder: number;
-    isActive: boolean; servicePoints: Array<{
+    isActive: boolean; displayGroupId: number | null; servicePoints: Array<{
       id: number; code: string; name: string; pointType: string;
       isActive: boolean; displayOrder: number;
     }>;
@@ -100,7 +100,7 @@ router.get("/", async (_request, response) => {
     const list = stagesByDepartment.get(stage.department_id) ?? [];
     list.push({
       id: stage.id, code: stage.code, name: stage.name,
-      stageOrder: stage.stage_order, isActive: Boolean(stage.is_active), servicePoints: []
+      stageOrder: stage.stage_order, isActive: Boolean(stage.is_active), displayGroupId: stage.display_group_id, servicePoints: []
     });
     stagesByDepartment.set(stage.department_id, list);
   }
