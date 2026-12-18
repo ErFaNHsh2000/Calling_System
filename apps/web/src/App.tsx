@@ -17,7 +17,7 @@ export default function App() {
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
 
-  const path = window.location.pathname.replace(/\\/+$/, "") || "/";
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const page = path === "/operator" ? <OperatorPage /> : <DisplayPage />;
 
   return (
