@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from "react";
+import { io } from "socket.io-client";
+
+type DisplayCall = {
+  ticketId: number;
+  department: { id: number; code: string; name: string };
+  stage: { id: number; code: string; name: string };
+  servicePoint: { id: number; name: string };
+  stageTicketNumber: number;
+};
+
+type DisplayQueue = {
+  department: { id: number; code: string; name: string };
+  stage: { id: number; code: string; name: string };
+  servicePoint: { id: number; name: string };
+  waitingCount: number;
+};
+
+type DisplaySnapshot = {
+  serviceDay: { id: number; status: string } | null;
+  calls: DisplayCall[];
+  queues: DisplayQueue[];
+  updatedAt?: string;
+};
+
+export default function DisplayPage() {
+  const [snapshot, setSnapshot] = useState<DisplaySnapshot>({
+    serviceDay: null,
+    calls: [],
+    queues: []
+  });
+  const [connection, setConnection] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [loadError, setLoadError] = useState(false);
+  const [clock, setClock] = useState(() => new Date());
+
+  const refreshSnapshot = useCallback(async () => {
+    try {
+      const response = await fetch("/api/queue/public/display", { cache: "no-store" });
+      if (!response.ok) throw new Error("Display snapshot request failed");
+      const data = (await response.json()) as DisplaySnapshot;
+      setSnapshot(data);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSnapshot();
+    const socket = io({ transports: ["websocket", "polling"] });
+    socket.on("connect", () => {
+      setConnection("connected");
+      void refreshSnapshot();
+    });
+    socket.on("disconnect", () => setConnection("disconnected"));
+    socket.on("connect_error", () => setConnection("disconnected"));
+    socket.on("queue:updated", () => void refreshSnapshot());
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [refreshSnapshot]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const hasOpenDay = snapshot.serviceDay?.status === "open";
+
+  return (
+    <main className="display-shell">
+      <header className="display-header">
+        <div>
+          <p className="display-eyebrow">CALLING SYSTEM</p>
+          <h1>سامانه فراخوان نوبت درمانگاه</h1>
+        </div>
+        <div className="display-meta">
+          <strong className="display-clock" dir="ltr">
+            {clock.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </strong>
+          <span className={`connection-state ${connection}`}>
+            <i />
+            {connection === "connected" ? "اتصال زنده برقرار است" : connection === "connecting" ? "در حال اتصال..." : "اتصال قطع است"}
+          </span>
+        </div>
+      </header>
+
+      {loadError && (
+        <div className="display-alert" role="status">
+          دریافت اطلاعات صف با مشکل مواجه شد؛ سامانه پس از برقراری ارتباط دوباره تلاش می‌کند.
+        </div>
+      )}
+
+      {!hasOpenDay ? (
+        <section className="display-empty">
+          <div className="empty-mark">—</div>
+          <h2>روز کاری هنوز آغاز نشده است</h2>
+          <p>پس از شروع فعالیت پذیرش، اطلاعات نوبت‌ها در این صفحه نمایش داده می‌شود.</p>
+        </section>
+      ) : (
+        <div className="display-content">
+          <section className="called-section">
+            <div className="section-heading">
+              <h2>نوبت‌های در حال فراخوان</h2>
+              <span>{snapshot.calls.length} فراخوان فعال</span>
+            </div>
+            {snapshot.calls.length === 0 ? (
+              <div className="no-calls">در حال حاضر فراخوان فعالی ثبت نشده است.</div>
+            ) : (
+              <div className="calls-grid">
+                {snapshot.calls.map((call) => (
+                  <article className="call-card" key={call.ticketId}>
+                    <div className="call-ticket">{call.stageTicketNumber.toLocaleString("fa-IR")}</div>
+                    <div className="call-details">
+                      <strong>{call.department.name} · {call.stage.name}</strong>
+                      <span>{call.servicePoint.name}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="queues-section">
+            <div className="section-heading">
+              <h2>وضعیت صف‌ها</h2>
+              <span>تعداد افراد در انتظار</span>
+            </div>
+            <div className="queues-grid">
+              {snapshot.queues.map((queue) => (
+                <article className="queue-card" key={queue.servicePoint.id}>
+                  <div>
+                    <strong>{queue.department.name}</strong>
+                    <span>{queue.stage.name} · {queue.servicePoint.name}</span>
+                  </div>
+                  <b>{queue.waitingCount.toLocaleString("fa-IR")}</b>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      <footer className="display-footer">
+        <span>لطفاً به شماره نوبت و محل مراجعه توجه فرمایید.</span>
+        <span>اطلاعات نمایشگر به‌صورت خودکار به‌روزرسانی می‌شود.</span>
+      </footer>
+    </main>
+  );
+}
