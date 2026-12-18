@@ -34,7 +34,7 @@ type DisplaySnapshot = {
 const DEFAULT_SETTINGS: DisplaySettings = {
   showClock: true,
   showWaitingQueues: true,
-  voiceAnnouncementsEnabled: false,
+  voiceAnnouncementsEnabled: true,
   voiceVolume: 0.8
 };
 
@@ -48,7 +48,6 @@ export default function DisplayPage() {
   const [connection, setConnection] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(() => new Date());
-  const [audioReady, setAudioReady] = useState(false);
   const [hasReceivedSnapshot, setHasReceivedSnapshot] = useState(false);
   const hasLoadedSnapshot = useRef(false);
   const previousCallKeys = useRef<Set<string>>(new Set());
@@ -100,7 +99,7 @@ export default function DisplayPage() {
     const newCalls = snapshot.calls.filter((call) => !previousCallKeys.current.has(`${call.ticketId}:${call.servicePoint.id}`));
     previousCallKeys.current = currentKeys;
 
-    if (!audioReady || !snapshot.settings?.voiceAnnouncementsEnabled || newCalls.length === 0 || !("speechSynthesis" in window)) return;
+    if (!snapshot.settings?.voiceAnnouncementsEnabled || newCalls.length === 0 || !("speechSynthesis" in window)) return;
     const call = newCalls[0];
     const announcement = new SpeechSynthesisUtterance(
       `شماره ${call.stageTicketNumber}، ${call.department.name}، ${call.servicePoint.name}`
@@ -110,7 +109,7 @@ export default function DisplayPage() {
     announcement.volume = Math.max(0, Math.min(1, snapshot.settings.voiceVolume));
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(announcement);
-  }, [snapshot.calls, snapshot.settings, audioReady, loadError, hasReceivedSnapshot]);
+  }, [snapshot.calls, snapshot.settings, loadError, hasReceivedSnapshot]);
 
   const hasOpenDay = snapshot.serviceDay?.status === "open";
   const settings = snapshot.settings ?? DEFAULT_SETTINGS;
@@ -132,12 +131,7 @@ export default function DisplayPage() {
             <i />
             {connection === "connected" ? "اتصال زنده برقرار است" : connection === "connecting" ? "در حال اتصال..." : "اتصال قطع است"}
           </span>
-          {settings.voiceAnnouncementsEnabled && !audioReady && (
-            <button className="display-audio-enable" type="button" onClick={() => setAudioReady(true)}>
-              فعال‌سازی صدای فراخوان
-            </button>
-          )}
-          {settings.voiceAnnouncementsEnabled && audioReady && <span className="display-audio-ready">صدای فراخوان فعال است</span>}
+
         </div>
       </header>
 
