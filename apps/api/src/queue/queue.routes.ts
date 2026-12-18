@@ -33,7 +33,7 @@ const outcomeSchema = z.object({
 }).strict();
 
 function parseId(value: string): number | null {
-  if (!/^\\d+$/.test(value)) return null;
+  if (!/^\d+$/.test(value)) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
@@ -43,7 +43,8 @@ router.post(
   authenticate,
   requireRoles("staff", "doctor"),
   async (request, response) => {
-    const ticketId = parseId(request.params.ticketId ?? "");
+    const rawTicketId = request.params.ticketId;
+    const ticketId = parseId(typeof rawTicketId === "string" ? rawTicketId : "");
     if (!ticketId) {
       response.status(400).json({
         error: "INVALID_TICKET_ID",
