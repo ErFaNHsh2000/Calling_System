@@ -1,0 +1,85 @@
+import { Router } from "express";
+import { createHash, randomUUID } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { z } from "zod";
+import type { RowDataPacket } from "mysql2";
+import { env } from "../config/env.js";
+import { database } from "../db/pool.js";
+import { authenticate } from "./auth.middleware.js";
+
+interface UserRow extends RowDataPacket {
+  id: number;
+  username: string;
+  password_hash: string;
+  display_name: string;
+  is_active: number;
+}
+
+const router = Router();
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "TOO_MANY_ATTEMPTS", message: "تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره تلاش کنید." }
+});
+
+const loginSchema = z.object({
+  username: z.string().trim().min(1).max(100),
+  password: z.string().min(1).max(200)
+});
+
+router.post("/login", loginLimiter, async (request, response) => {
+  const input = loginSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", message: "نام کاربری و رمز عبور الزامی است." });
+    return;
+  }
+
+  const [users] = await database.execute<UserRow[]>(
+    "SELECT id, username, password_hash, display_name, is_active FROM users WHERE username = ? LIMIT 1",
+    [input.data.username]
+  );
+  const user = users[0];
+  if (!user || !user.is_active || !(await bcrypt.compare(input.data.password, user.password_hash))) {
+    response.status(401).json({ error: "INVALID_CREDENTIALS", message: "نام کاربری یا رمز عبور اشتباه است." });
+    return;
+  }
+
+  const sessionId = randomUUID();
+  const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const token = jwt.sign({ sid: sessionId }, env.AUTH_JWT_SECRET, {
+    subject: String(user.id),
+    expiresIn: 8 * 60 * 60
+  });
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+
+  await database.execute(
+    "INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)",
+    [sessionId, user.id, tokenHash, expiresAt]
+  );
+  await database.execute("UPDATE users SET last_login_at = CURRENT_TIMESTAMP(3) WHERE id = ?", [user.id]);
+
+  response.status(200).json({
+    accessToken: token,
+    tokenType: "Bearer",
+    expiresIn: 28800,
+    user: { id: user.id, username: user.username, displayName: user.display_name }
+  });
+});
+
+router.get("/me", authenticate, (request, response) => {
+  response.json({ user: request.auth });
+});
+
+router.post("/logout", authenticate, async (request, response) => {
+  await database.execute(
+    "UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND revoked_at IS NULL",
+    [request.authSessionId]
+  );
+  response.status(204).send();
+});
+
+export const authRouter = router;
