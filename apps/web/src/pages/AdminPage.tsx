@@ -224,7 +224,7 @@ export default function AdminPage() {
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        await mutate(() => request("/api/display/slides", "POST", { imageData: String(reader.result), title: file.name.replace(/\\.[^.]+$/, ""), displayOrder: displaySlides.length, durationSeconds: 8 }));
+        await mutate(() => request("/api/display/slides", "POST", { imageData: String(reader.result), title: file.name.replace(/\.[^.]+$/, ""), displayOrder: displaySlides.length, durationSeconds: 8 }));
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "بارگذاری تصویر انجام نشد.");
       }
