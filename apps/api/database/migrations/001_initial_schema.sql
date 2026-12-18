@@ -3,7 +3,7 @@
 -- Clinic-local business date is stored as DATE; application code must calculate it
 -- using CLINIC_TIMEZONE=Asia/Tehran and must not rely on the DB host timezone.
 
-CREATE TABLE roles (
+CREATE TABLE IF NOT EXISTS roles (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   code VARCHAR(50) NOT NULL,
   name VARCHAR(100) NOT NULL,
@@ -11,7 +11,7 @@ CREATE TABLE roles (
   UNIQUE KEY uq_roles_code (code)
 ) ENGINE=InnoDB;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(100) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB;
 
-CREATE TABLE user_roles (
+CREATE TABLE IF NOT EXISTS user_roles (
   user_id BIGINT UNSIGNED NOT NULL,
   role_id BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (user_id, role_id),
@@ -32,7 +32,7 @@ CREATE TABLE user_roles (
   CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE departments (
+CREATE TABLE IF NOT EXISTS departments (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   code VARCHAR(50) NOT NULL,
   name VARCHAR(150) NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE departments (
 -- A department may have one or more sequential service stages.
 -- General Practice: registration/reception -> doctor.
 -- Laboratory/Radiology initially have one reception stage.
-CREATE TABLE service_stages (
+CREATE TABLE IF NOT EXISTS service_stages (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   department_id BIGINT UNSIGNED NOT NULL,
   code VARCHAR(50) NOT NULL,
@@ -63,7 +63,7 @@ CREATE TABLE service_stages (
   CONSTRAINT fk_stages_department FOREIGN KEY (department_id) REFERENCES departments(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE service_points (
+CREATE TABLE IF NOT EXISTS service_points (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   department_id BIGINT UNSIGNED NOT NULL,
   stage_id BIGINT UNSIGNED NOT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE service_points (
   CONSTRAINT fk_service_points_stage FOREIGN KEY (stage_id) REFERENCES service_stages(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE user_service_points (
+CREATE TABLE IF NOT EXISTS user_service_points (
   user_id BIGINT UNSIGNED NOT NULL,
   service_point_id BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (user_id, service_point_id),
@@ -89,7 +89,7 @@ CREATE TABLE user_service_points (
   CONSTRAINT fk_user_service_points_point FOREIGN KEY (service_point_id) REFERENCES service_points(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE service_days (
+CREATE TABLE IF NOT EXISTS service_days (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   service_date DATE NOT NULL,
   timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Tehran',
@@ -102,7 +102,7 @@ CREATE TABLE service_days (
 
 -- One counter per department and clinic-local service day.
 -- Allocation must run in a DB transaction with SELECT ... FOR UPDATE.
-CREATE TABLE queue_counters (
+CREATE TABLE IF NOT EXISTS queue_counters (
   service_day_id BIGINT UNSIGNED NOT NULL,
   department_id BIGINT UNSIGNED NOT NULL,
   last_number INT UNSIGNED NOT NULL DEFAULT 0,
@@ -112,7 +112,7 @@ CREATE TABLE queue_counters (
   CONSTRAINT fk_queue_counters_department FOREIGN KEY (department_id) REFERENCES departments(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE tickets (
+CREATE TABLE IF NOT EXISTS tickets (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   service_day_id BIGINT UNSIGNED NOT NULL,
   department_id BIGINT UNSIGNED NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE tickets (
 ) ENGINE=InnoDB;
 
 -- Append-only operational history. Repeats are events, not new tickets.
-CREATE TABLE ticket_events (
+CREATE TABLE IF NOT EXISTS ticket_events (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   ticket_id BIGINT UNSIGNED NOT NULL,
   event_type ENUM(
@@ -170,7 +170,7 @@ CREATE TABLE ticket_events (
 
 -- Durable clinic-wide audio/display announcements.
 -- A single TV consumer claims items in id order and acknowledges completion.
-CREATE TABLE announcements (
+CREATE TABLE IF NOT EXISTS announcements (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   ticket_event_id BIGINT UNSIGNED NOT NULL,
   ticket_id BIGINT UNSIGNED NOT NULL,
@@ -188,7 +188,7 @@ CREATE TABLE announcements (
   CONSTRAINT fk_announcements_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE audit_logs (
+CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   actor_user_id BIGINT UNSIGNED NULL,
   action VARCHAR(100) NOT NULL,
