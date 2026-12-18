@@ -1,8 +1,10 @@
 import { env } from "./config/env.js";
 import http from "node:http";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { displayManagementRouter } from "./display/display-management.routes.js";
 import { Server as SocketIOServer } from "socket.io";
 import { database } from "./db/pool.js";
 import { authRouter } from "./auth/auth.routes.js";
@@ -19,10 +21,12 @@ const server = http.createServer(app);
 
 app.use(helmet());
 app.use(cors({ origin: env.WEB_ORIGIN }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "12mb" }));
+app.use("/uploads", express.static(fileURLToPath(new URL("../uploads/", import.meta.url))));
 app.use("/api/auth", authRouter);
 app.use("/api/admin/users", usersRouter);
 app.use("/api/admin/display-settings", displaySettingsRouter);
+app.use("/api/display", displayManagementRouter);
 app.use("/api/admin/departments", departmentsRouter);
 app.use("/api/queue", queueRouter);
 app.use("/api/queue", queueOperationsRouter);
