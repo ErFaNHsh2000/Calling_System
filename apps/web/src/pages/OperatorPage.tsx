@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { io } from "socket.io-client";
+import AdminPage from "./AdminPage";
 
 type ServicePoint = { id: number; code: string; name: string; departmentName: string; pointType: string };
 type CurrentTicket = { id: number; ticketNumber: number; stageTicketNumber: number; status: string };
@@ -36,6 +37,7 @@ export default function OperatorPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -81,6 +83,7 @@ export default function OperatorPage() {
     setToken("");
     setOperatorState(null);
     setIsAdmin(false);
+    setAuthChecked(false);
     setServicePoints([]);
     setSelectedPointId("");
     setPassword("");
@@ -123,19 +126,37 @@ export default function OperatorPage() {
   useEffect(() => {
     if (!token) {
       setIsAdmin(false);
+      setAuthChecked(false);
       return;
     }
+
+    let socket: ReturnType<typeof io> | undefined;
+    setAuthChecked(false);
+
     void request("/api/auth/me")
-      .then((data) => setIsAdmin(Array.isArray(data?.user?.roles) && data.user.roles.includes("admin")))
-      .catch(() => setIsAdmin(false));
-    void refresh();
-    const socket = io({ transports: ["websocket", "polling"] });
-    socket.on("queue:updated", () => void refresh());
+      .then((data) => {
+        const admin = Array.isArray(data?.user?.roles) && data.user.roles.includes("admin");
+        setIsAdmin(admin);
+        setAuthChecked(true);
+
+        // مدیر سیستم وارد داشبورد مدیریت می‌شود؛ وضعیت صف فقط برای کارکنان بارگذاری می‌شود.
+        if (!admin) {
+          void refresh();
+          socket = io({ transports: ["websocket", "polling"] });
+          socket.on("queue:updated", () => void refresh());
+        }
+      })
+      .catch(() => {
+        setIsAdmin(false);
+        setAuthChecked(true);
+        setError("نشست معتبر نیست. لطفاً دوباره وارد شوید.");
+      });
+
     return () => {
-      socket.removeAllListeners();
-      socket.disconnect();
+      socket?.removeAllListeners();
+      socket?.disconnect();
     };
-  }, [token, refresh]);
+  }, [token, request, refresh]);
 
   async function runAction(path: string, method = "POST", body?: unknown, successMessage?: string) {
     setBusy(true);
@@ -158,6 +179,12 @@ export default function OperatorPage() {
   const isDoctor = point?.department.code === "general-practice" && point.stage.code === "doctor";
   const isSingleStage = ["laboratory", "radiology"].includes(point?.department.code ?? "");
   const current = operatorState?.currentTicket;
+
+  if (token && !authChecked) {
+    return <main className="operator-shell"><section className="login-card"><p>در حال بررسی حساب کاربری...</p></section></main>;
+  }
+
+  if (token && isAdmin) return <AdminPage />;
 
   return (
     <main className="operator-shell">
