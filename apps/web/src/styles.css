@@ -583,3 +583,42 @@ button, input, select, textarea { font-family: inherit; }
 @media print {
   .ticket-shell { display:none !important; }
 }
+
+
+/* Expanded kiosk department buttons with minimal outer margins */
+.ticket-shell {
+  width:100%;
+  max-width:none;
+  padding:clamp(8px,1.2vw,18px);
+  gap:12px;
+}
+.ticket-panel {
+  width:100%;
+  flex:1;
+  padding:clamp(6px,0.8vw,12px);
+  border:0;
+  box-shadow:none;
+  background:transparent;
+}
+.ticket-department-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
+  gap:clamp(10px,1.2vw,18px);
+}
+.ticket-department {
+  min-height:clamp(210px,29vh,320px);
+  padding:clamp(22px,3vw,38px);
+  border-radius:22px;
+}
+.ticket-department span {
+  font-size:clamp(30px,3.4vw,44px);
+}
+.ticket-department small {
+  font-size:clamp(15px,1.5vw,19px);
+}
+@media(max-width:620px) {
+  .ticket-shell { padding:8px; gap:8px; }
+  .ticket-panel { padding:0; }
+  .ticket-department-grid { grid-template-columns:1fr; gap:10px; }
+  .ticket-department { min-height:clamp(150px,21vh,210px); }
+  .ticket-department span { font-size:clamp(27px,7vw,36px); }
+}
