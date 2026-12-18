@@ -59,10 +59,8 @@ server.listen(env.PORT, "0.0.0.0", () => {
 
 async function shutdown(signal: string) {
   console.log(`${signal} received. Shutting down Calling System API...`);
-  io.close();
-  server.close(async () => {
-    await database.end();
-    process.exit(0);
+  io.close(() => {
+    void database.end().then(() => process.exit(0));
   });
 }
 
