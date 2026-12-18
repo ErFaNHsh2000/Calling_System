@@ -17,10 +17,18 @@ type DisplayCall = {
 };
 
 type DisplayQueue = {
-  department: { id: number; code: string; name: string };
-  stage: { id: number; code: string; name: string };
-  servicePoint: { id: number; name: string };
+  group: { id: number; name: string };
   waitingCount: number;
+  nextNumbers: Array<{ stageTicketNumber: number; departmentName: string; stageName: string }>;
+};
+
+type DisplaySlide = {
+  id: number;
+  imageUrl: string;
+  title: string | null;
+  displayOrder: number;
+  durationSeconds: number;
+  isActive: boolean;
 };
 
 type DisplaySnapshot = {
@@ -45,7 +53,8 @@ export default function DisplayPage() {
     queues: [],
     settings: DEFAULT_SETTINGS
   });
-  const [connection, setConnection] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [slides, setSlides] = useState<DisplaySlide[]>([]);
+  const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const [hasReceivedSnapshot, setHasReceivedSnapshot] = useState(false);
@@ -65,27 +74,46 @@ export default function DisplayPage() {
     }
   }, []);
 
+  const refreshSlides = useCallback(async () => {
+    try {
+      const response = await fetch("/api/display/public/slides", { cache: "no-store" });
+      if (!response.ok) throw new Error("Display slides request failed");
+      const data = (await response.json()) as { slides: DisplaySlide[] };
+      setSlides(data.slides ?? []);
+      setCurrentSlideIndex((current) => Math.min(current, Math.max(0, (data.slides?.length ?? 1) - 1)));
+    } catch {
+      // A slideshow failure must not interrupt queue announcements.
+    }
+  }, []);
+
   useEffect(() => {
     void refreshSnapshot();
+    void refreshSlides();
     const socket = io({ transports: ["websocket", "polling"] });
-    socket.on("connect", () => {
-      setConnection("connected");
-      void refreshSnapshot();
-    });
-    socket.on("disconnect", () => setConnection("disconnected"));
-    socket.on("connect_error", () => setConnection("disconnected"));
+    socket.on("connect", () => void refreshSnapshot());
     socket.on("queue:updated", () => void refreshSnapshot());
-
+    const slideRefresh = window.setInterval(() => void refreshSlides(), 30000);
     return () => {
+      window.clearInterval(slideRefresh);
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [refreshSnapshot]);
+  }, [refreshSnapshot, refreshSlides]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (slides.length < 2) return;
+    const slide = slides[currentSlideIndex] ?? slides[0]!;
+    const timeout = window.setTimeout(
+      () => setCurrentSlideIndex((current) => (current + 1) % slides.length),
+      slide.durationSeconds * 1000
+    );
+    return () => window.clearTimeout(timeout);
+  }, [slides, currentSlideIndex]);
 
   useEffect(() => {
     if (loadError || !hasReceivedSnapshot) return;
@@ -102,7 +130,7 @@ export default function DisplayPage() {
     if (!snapshot.settings?.voiceAnnouncementsEnabled || newCalls.length === 0 || !("speechSynthesis" in window)) return;
     const call = newCalls[0];
     const announcement = new SpeechSynthesisUtterance(
-      `شماره ${call.stageTicketNumber}، ${call.department.name}، ${call.servicePoint.name}`
+      `شماره ${call.stageTicketNumber}، ${call.servicePoint.name}`
     );
     announcement.lang = "fa-IR";
     announcement.rate = 0.9;
@@ -113,27 +141,17 @@ export default function DisplayPage() {
 
   const hasOpenDay = snapshot.serviceDay?.status === "open";
   const settings = snapshot.settings ?? DEFAULT_SETTINGS;
+  const currentSlide = slides[currentSlideIndex] ?? slides[0];
 
   return (
-    <main className="display-shell">
-      <header className="display-header">
-        <div>
-          <p className="display-eyebrow">CALLING SYSTEM</p>
-          <h1>سامانه فراخوان نوبت درمانگاه</h1>
-        </div>
-        <div className="display-meta">
-          {settings.showClock && (
-            <strong className="display-clock" dir="ltr">
-              {clock.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-            </strong>
-          )}
-          <span className={`connection-state ${connection}`}>
-            <i />
-            {connection === "connected" ? "اتصال زنده برقرار است" : connection === "connecting" ? "در حال اتصال..." : "اتصال قطع است"}
-          </span>
-
-        </div>
-      </header>
+    <main className="display-shell display-shell-managed">
+      {settings.showClock && (
+        <header className="display-clock-bar">
+          <strong className="display-clock" dir="ltr">
+            {clock.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </strong>
+        </header>
+      )}
 
       {loadError && (
         <div className="display-alert" role="status">
@@ -141,62 +159,52 @@ export default function DisplayPage() {
         </div>
       )}
 
-      {!hasOpenDay ? (
-        <section className="display-empty">
-          <div className="empty-mark">—</div>
-          <h2>روز کاری هنوز آغاز نشده است</h2>
-          <p>پس از شروع فعالیت پذیرش، اطلاعات نوبت‌ها در این صفحه نمایش داده می‌شود.</p>
-        </section>
-      ) : (
-        <div className="display-content">
-          <section className="called-section">
-            <div className="section-heading">
-              <h2>نوبت‌های در حال فراخوان</h2>
-              <span>{snapshot.calls.length.toLocaleString("fa-IR")} فراخوان فعال</span>
-            </div>
-            {snapshot.calls.length === 0 ? (
-              <div className="no-calls">در حال حاضر فراخوان فعالی ثبت نشده است.</div>
-            ) : (
-              <div className="calls-grid">
-                {snapshot.calls.map((call) => (
-                  <article className="call-card" key={call.ticketId}>
-                    <div className="call-ticket">{call.stageTicketNumber.toLocaleString("fa-IR")}</div>
-                    <div className="call-details">
-                      <strong>{call.department.name} · {call.stage.name}</strong>
-                      <span>{call.servicePoint.name}</span>
+      <div className="display-content display-content-managed">
+        {hasOpenDay && settings.showWaitingQueues ? (
+          <section className="queues-section queues-section-managed">
+            <div className="queues-grid queues-grid-managed">
+              {snapshot.queues.map((queue) => (
+                <article className="queue-card queue-card-managed" key={queue.group.id}>
+                  <div className="queue-card-heading">
+                    <strong>{queue.group.name}</strong>
+                    <span>{queue.waitingCount.toLocaleString("fa-IR")} نفر در انتظار</span>
+                  </div>
+                  {queue.nextNumbers.length ? (
+                    <div className="queue-number-list">
+                      {queue.nextNumbers.map((ticket, index) => (
+                        <div className="queue-number-item" key={`${queue.group.id}-${ticket.stageTicketNumber}-${ticket.stageName}-${index}`}>
+                          <strong>{ticket.stageTicketNumber.toLocaleString("fa-IR")}</strong>
+                          <small>{ticket.stageName}</small>
+                        </div>
+                      ))}
                     </div>
-                  </article>
+                  ) : <p className="queue-group-empty">در حال حاضر نوبتی در انتظار نیست.</p>}
+                </article>
+              ))}
+              {!snapshot.queues.length && <div className="display-empty">هیچ گروه نمایشی فعالی برای نمایش ثبت نشده است.</div>}
+            </div>
+          </section>
+        ) : !hasOpenDay ? (
+          <section className="display-empty display-empty-managed">
+            <h2>روز کاری هنوز آغاز نشده است</h2>
+            <p>پس از شروع فعالیت پذیرش، شماره‌های صف در این صفحه نمایش داده می‌شوند.</p>
+          </section>
+        ) : null}
+
+        {currentSlide && (
+          <section className="display-slideshow" aria-label="اطلاعیه‌ها و تصاویر">
+            <img key={currentSlide.id} src={currentSlide.imageUrl} alt={currentSlide.title ?? "اطلاعیه درمانگاه"} />
+            {currentSlide.title && <div className="display-slide-caption">{currentSlide.title}</div>}
+            {slides.length > 1 && (
+              <div className="display-slide-indicators">
+                {slides.map((slide, index) => (
+                  <span key={slide.id} className={index === currentSlideIndex ? "active" : ""} />
                 ))}
               </div>
             )}
           </section>
-
-          {settings.showWaitingQueues && (
-            <section className="queues-section">
-              <div className="section-heading">
-                <h2>وضعیت صف‌ها</h2>
-                <span>تعداد افراد در انتظار</span>
-              </div>
-              <div className="queues-grid">
-                {snapshot.queues.map((queue) => (
-                  <article className="queue-card" key={queue.servicePoint.id}>
-                    <div>
-                      <strong>{queue.department.name}</strong>
-                      <span>{queue.stage.name} · {queue.servicePoint.name}</span>
-                    </div>
-                    <b>{queue.waitingCount.toLocaleString("fa-IR")}</b>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      )}
-
-      <footer className="display-footer">
-        <span>لطفاً به شماره نوبت و محل مراجعه توجه فرمایید.</span>
-        <span>اطلاعات نمایشگر به‌صورت خودکار به‌روزرسانی می‌شود.</span>
-      </footer>
+        )}
+      </div>
     </main>
   );
 }
