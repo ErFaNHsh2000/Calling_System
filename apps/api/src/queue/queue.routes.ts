@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { database } from "../db/pool.js";
 import { authenticate, requireRoles } from "../auth/auth.middleware.js";
+import { publishQueueUpdate } from "../realtime/queue-events.js";
 
 interface TicketRow extends RowDataPacket {
   id: number;
@@ -263,6 +264,7 @@ router.post(
         );
 
         await connection.commit();
+        publishQueueUpdate("ticket:referred");
         response.json({
           ticket: {
             id: ticket.id,
@@ -311,6 +313,7 @@ router.post(
       );
 
       await connection.commit();
+      publishQueueUpdate(isNoShow ? "ticket:no-show" : "ticket:completed");
       response.json({
         ticket: {
           id: ticket.id,
