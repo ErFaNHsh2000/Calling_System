@@ -7,6 +7,7 @@ import { Server as SocketIOServer } from "socket.io";
 import { database } from "./db/pool.js";
 import { authRouter } from "./auth/auth.routes.js";
 import { usersRouter } from "./users/users.routes.js";
+import { departmentsRouter } from "./departments/departments.routes.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -16,6 +17,7 @@ app.use(cors({ origin: env.WEB_ORIGIN }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", authRouter);
 app.use("/api/admin/users", usersRouter);
+app.use("/api/admin/departments", departmentsRouter);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
