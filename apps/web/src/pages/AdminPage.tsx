@@ -374,9 +374,7 @@ export default function AdminPage() {
                 <div className="admin-add-forms">
                   <form onSubmit={(e) => { e.preventDefault(); void addStage(department); }}>
                     <h4>افزودن مرحله</h4>
-                    <input aria-label="کد مرحله" placeholder="کد مرحله" value={stageDrafts[department.id]?.code ?? ""} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { code: e.target.value, name: v[department.id]?.name ?? "", stageOrder: v[department.id]?.stageOrder ?? String(department.stages.length + 1) } }))} />
-                    <input aria-label="نام مرحله" placeholder="نام مرحله" value={stageDrafts[department.id]?.name ?? ""} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { code: v[department.id]?.code ?? "", name: e.target.value, stageOrder: v[department.id]?.stageOrder ?? String(department.stages.length + 1) } }))} />
-                    <input aria-label="ترتیب مرحله" type="number" min="1" placeholder="ترتیب" value={stageDrafts[department.id]?.stageOrder ?? String(department.stages.length + 1)} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { code: v[department.id]?.code ?? "", name: v[department.id]?.name ?? "", stageOrder: e.target.value } }))} />
+                    <input aria-label="نام مرحله" placeholder="نام مرحله" value={stageDrafts[department.id]?.name ?? ""} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { name: e.target.value } }))} />
                     <button type="submit" disabled={saving}>افزودن مرحله</button>
                   </form>
                   <form onSubmit={(e) => { e.preventDefault(); void addServicePoint(department); }}>
@@ -385,7 +383,6 @@ export default function AdminPage() {
                       <option value="">انتخاب مرحله</option>
                       {department.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
                     </select>
-                    <input aria-label="کد محل خدمت" placeholder="کد یکتا" value={pointDrafts[department.id]?.code ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", code: e.target.value, name: v[department.id]?.name ?? "", pointType: v[department.id]?.pointType ?? "reception" } }))} />
                     <input aria-label="نام محل خدمت" placeholder="نام محل خدمت" value={pointDrafts[department.id]?.name ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", name: e.target.value, pointType: v[department.id]?.pointType ?? "reception" } }))} />
                     <select aria-label="نوع محل خدمت" value={pointDrafts[department.id]?.pointType ?? "reception"} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", name: v[department.id]?.name ?? "", pointType: e.target.value as "reception" | "room" | "other" } }))}>
                       <option value="reception">پذیرش</option><option value="room">اتاق</option><option value="other">سایر</option>
