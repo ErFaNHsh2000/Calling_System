@@ -20,6 +20,7 @@ const TOKEN_KEY = "calling-system-access-token";
 const LOGIN_OPTIONS = [
   { label: "پذیرش آزمایشگاه", username: "lab.reception" },
   { label: "پذیرش رادیولوژی", username: "radiology.reception" },
+  { label: "پذیرش دکتر عمومی", username: "general.reception" },
   { label: "دکتر عمومی", username: "doctor.room1" },
   { label: "ادمین", username: "clinicadmin" }
 ];
