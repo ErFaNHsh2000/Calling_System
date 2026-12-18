@@ -11,6 +11,7 @@ import { departmentsRouter } from "./departments/departments.routes.js";
 import { queueRouter } from "./queue/queue.routes.js";
 import { queueOperationsRouter } from "./queue/queue.operations.routes.js";
 import { queueReadRouter } from "./queue/queue.read.routes.js";
+import { configureQueueEventPublisher } from "./realtime/queue-events.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -57,6 +58,10 @@ const io = new SocketIOServer(server, {
     origin: env.WEB_ORIGIN,
     methods: ["GET", "POST"]
   }
+});
+
+configureQueueEventPublisher((event) => {
+  io.emit("queue:updated", event);
 });
 
 io.on("connection", (socket) => {
