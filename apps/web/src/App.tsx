@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import AdminPage from "./pages/AdminPage";
 import DisplayPage from "./pages/DisplayPage";
 import OperatorPage from "./pages/OperatorPage";
 
@@ -13,21 +14,23 @@ export default function App() {
 
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const isOperatorPage = path === "/operator";
-  const activeTheme: Theme = isOperatorPage ? theme : "dark";
-  const page = isOperatorPage ? <OperatorPage /> : <DisplayPage />;
+  const isAdminPage = path === "/admin";
+  const isStaffWorkspace = isOperatorPage || isAdminPage;
+  const activeTheme: Theme = isStaffWorkspace ? theme : "dark";
+  const page = isAdminPage ? <AdminPage /> : isOperatorPage ? <OperatorPage /> : <DisplayPage />;
 
   useEffect(() => {
     document.documentElement.dataset.theme = activeTheme;
     document.documentElement.style.colorScheme = activeTheme;
 
-    if (isOperatorPage) {
+    if (isStaffWorkspace) {
       localStorage.setItem(THEME_KEY, theme);
     }
-  }, [activeTheme, isOperatorPage, theme]);
+  }, [activeTheme, isStaffWorkspace, theme]);
 
   return (
     <div className="app-root" data-theme={activeTheme}>
-      {isOperatorPage && (
+      {isStaffWorkspace && (
         <button
           type="button"
           className="theme-toggle"
