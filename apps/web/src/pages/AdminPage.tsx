@@ -54,6 +54,8 @@ export default function AdminPage() {
   const [newDepartment, setNewDepartment] = useState({ name: "", stageName: "پذیرش", displayOrder: "0" });
   const [stageDrafts, setStageDrafts] = useState<Record<number, { name: string; stageType: "reception" | "doctor" }>>({});
   const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string }>>({});
+  const [editingPointId, setEditingPointId] = useState<number | null>(null);
+  const [editingPointName, setEditingPointName] = useState("");
   const [saving, setSaving] = useState(false);
   const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, string>>({});
   const [expandedDepartmentId, setExpandedDepartmentId] = useState<number | null>(null);
@@ -268,6 +270,23 @@ export default function AdminPage() {
 
   async function toggleServicePoint(point: ServicePoint) {
     await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { isActive: !point.isActive }));
+  }
+
+  async function saveServicePoint(point: ServicePoint) {
+    if (!editingPointName.trim()) {
+      setError("نام محل خدمت نمی‌تواند خالی باشد.");
+      return;
+    }
+    await mutate(async () => {
+      await request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { name: editingPointName.trim() });
+      setEditingPointId(null);
+      setEditingPointName("");
+    });
+  }
+
+  async function deleteServicePoint(point: ServicePoint) {
+    if (!window.confirm(`محل خدمت «${point.name}» حذف شود؟ اگر سابقه نوبت داشته باشد، حذف انجام نمی‌شود.`)) return;
+    await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "DELETE"));
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -573,9 +592,22 @@ export default function AdminPage() {
                       <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-status active">{stage.stageType === "doctor" ? "اتاق پزشک" : "پذیرش"}</span><span className="admin-code">{stage.code}</span><div className="admin-inline-actions"><span className={stage.isActive ? "admin-status active" : "admin-status inactive"}>{stage.isActive ? "فعال" : "غیرفعال"}</span><button type="button" onClick={() => void toggleStage(stage)} disabled={saving}>{stage.isActive ? "غیرفعال‌سازی مرحله" : "فعال‌سازی مرحله"}</button><button type="button" className="admin-danger-button" onClick={() => void deleteStage(stage)} disabled={saving}>حذف مرحله</button></div></div>
                       {stage.servicePoints.length ? stage.servicePoints.map((point) => (
                         <div className="admin-point-row" key={point.id}>
-                          <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق پزشک" : "پذیرش"} · {point.code}</small>
-                          <span className={point.isActive ? "admin-status active" : "admin-status inactive"}>{point.isActive ? "فعال" : "غیرفعال"}</span>
-                          <button type="button" onClick={() => void toggleServicePoint(point)} disabled={saving}>{point.isActive ? "غیرفعال‌کردن" : "فعال‌کردن"}</button>
+                          {editingPointId === point.id ? (
+                            <>
+                              <input aria-label={`نام محل خدمت ${point.name}`} value={editingPointName} onChange={(e) => setEditingPointName(e.target.value)} />
+                              <small>{point.pointType === "room" ? "اتاق پزشک" : "پذیرش"} · {point.code}</small>
+                              <button type="button" onClick={() => void saveServicePoint(point)} disabled={saving || !editingPointName.trim()}>ذخیره</button>
+                              <button type="button" onClick={() => { setEditingPointId(null); setEditingPointName(""); }} disabled={saving}>انصراف</button>
+                            </>
+                          ) : (
+                            <>
+                              <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق پزشک" : "پذیرش"} · {point.code}</small>
+                              <span className={point.isActive ? "admin-status active" : "admin-status inactive"}>{point.isActive ? "فعال" : "غیرفعال"}</span>
+                              <button type="button" onClick={() => { setEditingPointId(point.id); setEditingPointName(point.name); }} disabled={saving}>ویرایش</button>
+                              <button type="button" onClick={() => void toggleServicePoint(point)} disabled={saving}>{point.isActive ? "غیرفعال‌کردن" : "فعال‌کردن"}</button>
+                              <button type="button" className="admin-danger-button" onClick={() => void deleteServicePoint(point)} disabled={saving}>حذف خدمت</button>
+                            </>
+                          )}
                         </div>
                       )) : <p className="admin-empty">برای این مرحله هنوز محل خدمتی تعریف نشده است.</p>}
                     </div>
