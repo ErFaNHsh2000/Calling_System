@@ -11,7 +11,7 @@ interface DepartmentRow extends RowDataPacket {
   is_active: number; is_paused: number; display_order: number;
 }
 interface StageRow extends RowDataPacket {
-  id: number; department_id: number; code: string; name: string;
+  id: number; department_id: number; code: string; name: string; stage_type: 'reception' | 'doctor';
   stage_order: number; is_active: number; display_group_id: number | null;
 }
 interface StageOrderRow extends RowDataPacket { next_order: number; }
@@ -29,16 +29,17 @@ const generatedCode = (prefix: string) => `${prefix}-${randomUUID()}`;
 const stageSchema = z.object({
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
-  stageOrder: z.number().int().min(1).max(100).optional()
+  stageType: z.enum(['reception', 'doctor']).default('reception'),
+  stageOrder: z.number().int().min(1).max(2).optional()
 }).strict();
 const createDepartmentSchema = z.object({
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).nullable().optional(),
   displayOrder: z.number().int().min(0).max(10000).default(0),
-  stages: z.array(stageSchema).min(1).max(20)
+  stages: z.array(stageSchema).min(1).max(2)
 }).strict().refine((value) =>
-  new Set(value.stages.map((stage) => stage.stageOrder).filter((order) => order !== undefined)).size === value.stages.filter((stage) => stage.stageOrder !== undefined).length,
+  new Set(value.stages.map((stage) => stage.stageType)).size === value.stages.length && value.stages.some((stage) => stage.stageType === 'reception') && new Set(value.stages.map((stage) => stage.stageOrder).filter((order) => order !== undefined)).size === value.stages.filter((stage) => stage.stageOrder !== undefined).length,
   { message: "Stage codes and stage orders must be unique within a department." }
 );
 const updateDepartmentSchema = z.object({
@@ -52,13 +53,13 @@ const createPointSchema = z.object({
   stageId: z.number().int().positive(),
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
-  pointType: z.enum(["reception", "room", "other"]).default("reception"),
+  pointType: z.never().optional(),
   displayOrder: z.number().int().min(0).max(10000).default(0)
 }).strict();
 const updatePointSchema = z.object({
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150).optional(),
-  pointType: z.enum(["reception", "room", "other"]).optional(),
+  pointType: z.never().optional(),
   isActive: z.boolean().optional(),
   displayOrder: z.number().int().min(0).max(10000).optional()
 }).strict().refine((value) => Object.keys(value).length > 0);
@@ -85,13 +86,13 @@ router.get("/", async (_request, response) => {
     "SELECT id, code, name, description, is_active, is_paused, display_order FROM departments ORDER BY display_order, id"
   );
   const [stages] = await database.execute<StageRow[]>(
-    "SELECT id, department_id, code, name, stage_order, is_active, display_group_id FROM service_stages ORDER BY department_id, stage_order"
+    "SELECT id, department_id, code, name, stage_type, stage_order, is_active, display_group_id FROM service_stages ORDER BY department_id, stage_order"
   );
   const [points] = await database.execute<PointRow[]>(
     "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points ORDER BY department_id, display_order, id"
   );
   const stagesByDepartment = new Map<number, Array<{
-    id: number; code: string; name: string; stageOrder: number;
+    id: number; code: string; name: string; stageType: 'reception' | 'doctor'; stageOrder: number;
     isActive: boolean; displayGroupId: number | null; servicePoints: Array<{
       id: number; code: string; name: string; pointType: string;
       isActive: boolean; displayOrder: number;
@@ -100,7 +101,7 @@ router.get("/", async (_request, response) => {
   for (const stage of stages) {
     const list = stagesByDepartment.get(stage.department_id) ?? [];
     list.push({
-      id: stage.id, code: stage.code, name: stage.name,
+      id: stage.id, code: stage.code, name: stage.name, stageType: stage.stage_type,
       stageOrder: stage.stage_order, isActive: Boolean(stage.is_active), displayGroupId: stage.display_group_id, servicePoints: []
     });
     stagesByDepartment.set(stage.department_id, list);
@@ -149,8 +150,8 @@ router.post("/", async (request, response) => {
     const displayGroupId = displayGroupInsert.insertId;
     for (const stage of input.data.stages) {
       await connection.execute(
-        "INSERT INTO service_stages (department_id, code, name, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?)",
-        [departmentId, stage.code ?? generatedCode("stage"), stage.name, stage.stageOrder ?? 1, displayGroupId]
+        "INSERT INTO service_stages (department_id, code, name, stage_type, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?, ?)",
+        [departmentId, stage.code ?? generatedCode("stage"), stage.name, stage.stageType, stage.stageOrder ?? (stage.stageType === 'reception' ? 1 : 2), displayGroupId]
       );
     }
     await connection.execute(
@@ -252,7 +253,7 @@ router.delete("/stages/:stageId", async (request, response) => {
   try {
     await connection.beginTransaction();
     const [stages] = await connection.execute<Array<StageRow>>(
-      "SELECT id, department_id, code, name, stage_order, is_active, display_group_id FROM service_stages WHERE id = ? FOR UPDATE",
+      "SELECT id, department_id, code, name, stage_type, stage_order, is_active, display_group_id FROM service_stages WHERE id = ? FOR UPDATE",
       [stageId]
     );
     const stage = stages[0];
@@ -361,8 +362,8 @@ router.post("/:departmentId/stages", async (request, response) => {
       displayGroupId = groupInsert.insertId;
     }
     const [insert] = await database.execute<ResultSetHeader>(
-      "INSERT INTO service_stages (department_id, code, name, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?)",
-      [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, stageOrder, displayGroupId]
+      "INSERT INTO service_stages (department_id, code, name, stage_type, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?, ?)",
+      [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, input.data.stageType, stageOrder, displayGroupId]
     );
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_created', 'service_stage', ?, ?)",
@@ -387,7 +388,7 @@ router.post("/:departmentId/service-points", async (request, response) => {
     return;
   }
   const [stages] = await database.execute<StageRow[]>(
-    "SELECT id, department_id, code, name, stage_order, is_active FROM service_stages WHERE id = ? AND department_id = ? AND is_active = 1",
+    "SELECT id, department_id, code, name, stage_type, stage_order, is_active FROM service_stages WHERE id = ? AND department_id = ? AND is_active = 1",
     [input.data.stageId, departmentId]
   );
   if (!stages[0]) {
@@ -405,7 +406,7 @@ router.post("/:departmentId/service-points", async (request, response) => {
   try {
     const [insert] = await database.execute<ResultSetHeader>(
       "INSERT INTO service_points (department_id, stage_id, code, name, point_type, display_order) VALUES (?, ?, ?, ?, ?, ?)",
-      [departmentId, input.data.stageId, input.data.code ?? generatedCode("point"), input.data.name, input.data.pointType, input.data.displayOrder]
+      [departmentId, input.data.stageId, input.data.code ?? generatedCode("point"), input.data.name, stages[0]!.stage_type === 'doctor' ? 'room' : 'reception', input.data.displayOrder]
     );
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_created', 'service_point', ?, ?)",
@@ -440,11 +441,11 @@ router.patch("/service-points/:servicePointId", async (request, response) => {
   await database.execute(
     `UPDATE service_points
      SET code = COALESCE(?, code), name = COALESCE(?, name),
-         point_type = COALESCE(?, point_type), is_active = COALESCE(?, is_active),
+         is_active = COALESCE(?, is_active),
          display_order = COALESCE(?, display_order)
      WHERE id = ?`,
     [
-      input.data.code ?? null, input.data.name ?? null, input.data.pointType ?? null,
+      input.data.code ?? null, input.data.name ?? null,
       input.data.isActive === undefined ? null : input.data.isActive ? 1 : 0,
       input.data.displayOrder ?? null, servicePointId
     ]
@@ -488,7 +489,7 @@ router.delete("/:departmentId", async (request, response) => {
       return;
     }
     const [stages] = await connection.execute<Array<StageRow>>(
-      "SELECT id, department_id, code, name, stage_order, is_active, display_group_id FROM service_stages WHERE department_id = ?",
+      "SELECT id, department_id, code, name, stage_type, stage_order, is_active, display_group_id FROM service_stages WHERE department_id = ?",
       [departmentId]
     );
     const stageIds = stages.map((stage) => stage.id);
