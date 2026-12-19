@@ -27,6 +27,7 @@ interface ServicePointStateRow extends RowDataPacket {
   stage_id: number;
   stage_code: string;
   stage_name: string;
+  is_paused: number;
 }
 
 interface DisplaySettingsRow extends RowDataPacket {
@@ -110,6 +111,7 @@ router.get(
         servicePoint: {
           id: point.service_point_id,
           name: point.service_point_name,
+          isPaused: Boolean(point.is_paused),
           department: { id: point.department_id, code: point.department_code, name: point.department_name },
           stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
         },
@@ -151,6 +153,7 @@ router.get(
       servicePoint: {
         id: point.service_point_id,
         name: point.service_point_name,
+        isPaused: Boolean(point.is_paused),
         department: { id: point.department_id, code: point.department_code, name: point.department_name },
         stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
       },
