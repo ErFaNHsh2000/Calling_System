@@ -53,19 +53,16 @@ export default function DisplayPage() {
               });
               const voiceResponse = await fetch(`/api/voice/public/assets?${params.toString()}`, { cache: "no-store" });
               if (!voiceResponse.ok) throw new Error("Voice assets could not be prepared.");
-              const voiceData = (await voiceResponse.json()) as { parts: string[] };
-              for (const part of voiceData.parts) {
-                const audio = new Audio(part);
-                await new Promise<void>((resolve) => {
-                  audio.onended = () => resolve();
-                  audio.onerror = () => resolve();
-                  void audio.play().catch((error: unknown) => {
-                    console.error("Announcement playback failed:", error);
-                    resolve();
-                  });
+              const voiceData = (await voiceResponse.json()) as { audioUrl: string };
+              const audio = new Audio(voiceData.audioUrl);
+              await new Promise<void>((resolve) => {
+                audio.onended = () => resolve();
+                audio.onerror = () => resolve();
+                void audio.play().catch((error: unknown) => {
+                  console.error("Announcement playback failed:", error);
+                  resolve();
                 });
-                await new Promise((resolve) => window.setTimeout(resolve, 90));
-              }
+              });
             })
             .catch((error: unknown) => console.error("Voice announcement failed:", error));
         }
