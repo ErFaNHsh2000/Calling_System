@@ -141,10 +141,15 @@ router.post("/", async (request, response) => {
       [input.data.code ?? generatedCode("department"), input.data.name, input.data.description ?? null, input.data.displayOrder]
     );
     const departmentId = insert.insertId;
+    const [displayGroupInsert] = await connection.execute<ResultSetHeader>(
+      "INSERT INTO display_groups (code, name, display_order) VALUES (?, ?, ?)",
+      [generatedCode("display"), input.data.name, input.data.displayOrder]
+    );
+    const displayGroupId = displayGroupInsert.insertId;
     for (const stage of input.data.stages) {
       await connection.execute(
-        "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
-        [departmentId, stage.code ?? generatedCode("stage"), stage.name, stage.stageOrder ?? 1]
+        "INSERT INTO service_stages (department_id, code, name, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?)",
+        [departmentId, stage.code ?? generatedCode("stage"), stage.name, stage.stageOrder ?? 1, displayGroupId]
       );
     }
     await connection.execute(
@@ -234,9 +239,21 @@ router.post("/:departmentId/stages", async (request, response) => {
       );
       stageOrder = orderRows[0]!.next_order;
     }
+    const [existingGroups] = await database.execute<Array<{ id: number } & RowDataPacket>>(
+      "SELECT dg.id FROM display_groups dg JOIN service_stages ss ON ss.display_group_id = dg.id WHERE ss.department_id = ? AND dg.is_active = 1 ORDER BY dg.display_order, dg.id LIMIT 1",
+      [departmentId]
+    );
+    let displayGroupId = existingGroups[0]?.id ?? null;
+    if (displayGroupId === null) {
+      const [groupInsert] = await database.execute<ResultSetHeader>(
+        "INSERT INTO display_groups (code, name, display_order) VALUES (?, ?, ?)",
+        [generatedCode("display"), departments[0]!.name, departments[0]!.display_order]
+      );
+      displayGroupId = groupInsert.insertId;
+    }
     const [insert] = await database.execute<ResultSetHeader>(
-      "INSERT INTO service_stages (department_id, code, name, stage_order) VALUES (?, ?, ?, ?)",
-      [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, stageOrder]
+      "INSERT INTO service_stages (department_id, code, name, stage_order, display_group_id) VALUES (?, ?, ?, ?, ?)",
+      [departmentId, input.data.code ?? generatedCode("stage"), input.data.name, stageOrder, displayGroupId]
     );
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_created', 'service_stage', ?, ?)",
