@@ -208,7 +208,7 @@ export default function OperatorPage() {
   }
 
   const point = operatorState?.servicePoint;
-  const isDoctor = point?.stage.stageType === "doctor";
+  const isDoctor = point?.stage.stageType === "doctor" || point?.pointType === "room";
   const isReception = point?.pointType === "reception";
   const hasReferralDestination = Boolean(operatorState?.hasReferralDestination);
   const current = operatorState?.currentTicket;
