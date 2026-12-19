@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 const TOKEN_KEY = "calling-system-access-token";
 
 type ServicePoint = { id: number; code: string; name: string; pointType: "reception" | "room" | "other"; isActive: boolean; displayOrder: number };
-type Stage = { id: number; code: string; name: string; stageOrder: number; isActive: boolean; displayGroupId: number | null; servicePoints: ServicePoint[] };
+type Stage = { id: number; code: string; name: string; stageType: "reception" | "doctor"; stageOrder: number; isActive: boolean; displayGroupId: number | null; servicePoints: ServicePoint[] };
 type DisplayGroup = { id: number; code: string; name: string; displayOrder: number; isActive: boolean };
 type DisplaySlide = { id: number; imageUrl: string; title: string | null; displayOrder: number; durationSeconds: number; isActive: boolean };
 type Department = {
@@ -52,8 +52,8 @@ export default function AdminPage() {
   const [loaded, setLoaded] = useState(false);
   const [showCreateDepartment, setShowCreateDepartment] = useState(false);
   const [newDepartment, setNewDepartment] = useState({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
-  const [stageDrafts, setStageDrafts] = useState<Record<number, { name: string }>>({});
-  const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string; pointType: "reception" | "room" | "other" }>>({});
+  const [stageDrafts, setStageDrafts] = useState<Record<number, { name: string; stageType: "reception" | "doctor" }>>({});
+  const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string }>>({});
   const [saving, setSaving] = useState(false);
   const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, { name: string; description: string }>>({});
 
@@ -144,7 +144,7 @@ export default function AdminPage() {
         name: newDepartment.name.trim(),
         description: newDepartment.description.trim() || null,
         displayOrder: Number(newDepartment.displayOrder) || 0,
-        stages: [{ name: newDepartment.stageName.trim(), stageOrder: 1 }]
+        stages: [{ name: newDepartment.stageName.trim(), stageType: "reception", stageOrder: 1 }]
       });
       setNewDepartment({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
       setShowCreateDepartment(false);
@@ -166,15 +166,15 @@ export default function AdminPage() {
 
   async function addStage(department: Department) {
     const draft = stageDrafts[department.id];
-    if (!draft?.name.trim()) {
-      setError("نام مرحله را وارد کنید.");
+    if (!draft?.name.trim() || !draft.stageType) {
+      setError("نوع و نام مرحله را مشخص کنید.");
       return;
     }
     await mutate(async () => {
       await request(`/api/admin/departments/${department.id}/stages`, "POST", {
-        name: draft.name.trim()
+        name: draft.name.trim(), stageType: draft.stageType
       });
-      setStageDrafts((current) => ({ ...current, [department.id]: { name: "" } }));
+      setStageDrafts((current) => ({ ...current, [department.id]: { name: "", stageType: "doctor" } }));
     });
   }
 
@@ -186,7 +186,7 @@ export default function AdminPage() {
     }
     await mutate(async () => {
       await request(`/api/admin/departments/${department.id}/service-points`, "POST", {
-        stageId: Number(draft.stageId), name: draft.name.trim(), pointType: draft.pointType, displayOrder: 0
+        stageId: Number(draft.stageId), name: draft.name.trim(), displayOrder: 0
       });
       setPointDrafts((current) => ({ ...current, [department.id]: { ...draft, name: "" } }));
     });
@@ -563,7 +563,7 @@ export default function AdminPage() {
                 <div className="admin-stage-list">
                   {department.stages.map((stage) => (
                     <div className="admin-stage-block" key={stage.id}>
-                      <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-code">{stage.code}</span><div className="admin-inline-actions"><span className={stage.isActive ? "admin-status active" : "admin-status inactive"}>{stage.isActive ? "فعال" : "غیرفعال"}</span><button type="button" onClick={() => void toggleStage(stage)} disabled={saving}>{stage.isActive ? "غیرفعال‌سازی مرحله" : "فعال‌سازی مرحله"}</button><button type="button" className="admin-danger-button" onClick={() => void deleteStage(stage)} disabled={saving}>حذف مرحله</button></div></div>
+                      <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-status active">{stage.stageType === "doctor" ? "اتاق پزشک" : "پذیرش"}</span><span className="admin-code">{stage.code}</span><div className="admin-inline-actions"><span className={stage.isActive ? "admin-status active" : "admin-status inactive"}>{stage.isActive ? "فعال" : "غیرفعال"}</span><button type="button" onClick={() => void toggleStage(stage)} disabled={saving}>{stage.isActive ? "غیرفعال‌سازی مرحله" : "فعال‌سازی مرحله"}</button><button type="button" className="admin-danger-button" onClick={() => void deleteStage(stage)} disabled={saving}>حذف مرحله</button></div></div>
                       {stage.servicePoints.length ? stage.servicePoints.map((point) => (
                         <div className="admin-point-row" key={point.id}>
                           <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق" : point.pointType === "reception" ? "پذیرش" : "سایر"} · {point.code}</small>
@@ -577,20 +577,23 @@ export default function AdminPage() {
                 <div className="admin-add-forms">
                   <form onSubmit={(e) => { e.preventDefault(); void addStage(department); }}>
                     <h4>افزودن مرحله</h4>
-                    <input aria-label="نام مرحله" placeholder="نام مرحله" value={stageDrafts[department.id]?.name ?? ""} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { name: e.target.value } }))} />
-                    <button type="submit" disabled={saving}>افزودن مرحله</button>
+                    <select aria-label="نوع مرحله" value={stageDrafts[department.id]?.stageType ?? "doctor"} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { name: v[department.id]?.name ?? "", stageType: e.target.value as "reception" | "doctor" } }))}>
+                      {!department.stages.some((stage) => stage.stageType === "reception") && <option value="reception">پذیرش</option>}
+                      {!department.stages.some((stage) => stage.stageType === "doctor") && <option value="doctor">اتاق پزشک</option>}
+                    </select>
+                    <input aria-label="نام مرحله" placeholder="نام مرحله" value={stageDrafts[department.id]?.name ?? ""} onChange={(e) => setStageDrafts((v) => ({ ...v, [department.id]: { name: e.target.value, stageType: v[department.id]?.stageType ?? "doctor" } }))} />
+                    <button type="submit" disabled={saving || !department.isActive || department.stages.length >= 2}>افزودن مرحله</button>
+                    {department.stages.length >= 2 && <small>این بخش هر دو مرحله مجاز را دارد.</small>}
                   </form>
                   <form onSubmit={(e) => { e.preventDefault(); void addServicePoint(department); }}>
                     <h4>افزودن محل خدمت</h4>
-                    <select aria-label="مرحله محل خدمت" value={pointDrafts[department.id]?.stageId ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: e.target.value, name: v[department.id]?.name ?? "", pointType: v[department.id]?.pointType ?? "reception" } }))}>
+                    <select aria-label="مرحله محل خدمت" value={pointDrafts[department.id]?.stageId ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: e.target.value, name: v[department.id]?.name ?? "" } }))}>
                       <option value="">انتخاب مرحله</option>
-                      {department.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+                      {department.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name} · {stage.stageType === "doctor" ? "اتاق پزشک" : "پذیرش"}</option>)}
                     </select>
-                    <input aria-label="نام محل خدمت" placeholder="نام محل خدمت" value={pointDrafts[department.id]?.name ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", name: e.target.value, pointType: v[department.id]?.pointType ?? "reception" } }))} />
-                    <select aria-label="نوع محل خدمت" value={pointDrafts[department.id]?.pointType ?? "reception"} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", name: v[department.id]?.name ?? "", pointType: e.target.value as "reception" | "room" | "other" } }))}>
-                      <option value="reception">پذیرش</option><option value="room">اتاق</option><option value="other">سایر</option>
-                    </select>
-                    <button type="submit" disabled={saving || !department.isActive}>افزودن محل خدمت</button>
+                    <input aria-label="نام محل خدمت" placeholder="نام محل خدمت" value={pointDrafts[department.id]?.name ?? ""} onChange={(e) => setPointDrafts((v) => ({ ...v, [department.id]: { stageId: v[department.id]?.stageId ?? "", name: e.target.value } }))} />
+                    <small>نوع محل خدمت به‌صورت خودکار از مرحله انتخاب‌شده تعیین می‌شود.</small>
+                    <button type="submit" disabled={saving || !department.isActive || department.stages.length === 0}>افزودن محل خدمت</button>
                   </form>
                 </div>
               </article>
