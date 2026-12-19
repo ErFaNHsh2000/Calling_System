@@ -57,7 +57,6 @@ const createPointSchema = z.object({
 const updatePointSchema = z.object({
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150).optional(),
-  pointType: z.never().optional(),
   isActive: z.boolean().optional(),
   displayOrder: z.number().int().min(0).max(10000).optional()
 }).strict().refine((value) => Object.keys(value).length > 0);
