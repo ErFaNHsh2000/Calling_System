@@ -6,7 +6,7 @@ type ServicePoint = { id: number; code: string; name: string; departmentName: st
 type CurrentTicket = { id: number; ticketNumber: number; stageTicketNumber: number; status: string };
 type OperatorState = {
   servicePoint: {
-    id: number; name: string;
+    id: number; name: string; isPaused: boolean;
     department: { id: number; code: string; name: string };
     stage: { id: number; code: string; name: string };
   };
@@ -243,7 +243,20 @@ export default function OperatorPage() {
               <strong>{point ? `${point.department.name} · ${point.stage.name}` : "در حال دریافت..."}</strong>
               <small>{point?.name ?? ""}</small>
             </div>
-            <button className="secondary-button" onClick={logout}>خروج از حساب</button>
+            <div className="operator-header-actions">
+              <button
+                className={operatorState?.servicePoint.isPaused ? "resume-button" : "pause-button"}
+                disabled={busy || !operatorState}
+                onClick={() => void runAction(
+                  "/api/queue/service-point/pause",
+                  "PATCH",
+                  { isPaused: !operatorState?.servicePoint.isPaused }
+                )}
+              >
+                {operatorState?.servicePoint.isPaused ? "بازکردن نوبت" : "بستن نوبت"}
+              </button>
+              <button className="secondary-button" onClick={logout}>خروج از حساب</button>
+            </div>
           </section>
 
           {operatorState && (
