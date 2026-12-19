@@ -17,7 +17,7 @@ interface StageRow extends RowDataPacket {
 interface StageOrderRow extends RowDataPacket { next_order: number; }
 interface PointRow extends RowDataPacket {
   id: number; department_id: number; stage_id: number; code: string;
-  name: string; point_type: "reception" | "room" | "other";
+  name: string; point_type: "reception" | "room";
   is_active: number; display_order: number;
 }
 
@@ -226,6 +226,35 @@ router.patch("/stages/:stageId", async (request, response) => {
     response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
     return;
   }
+  const [stageRows] = await database.execute<StageRow[]>(
+    "SELECT id, department_id, code, name, stage_type, stage_order, is_active, display_group_id FROM service_stages WHERE id = ?",
+    [stageId]
+  );
+  const stage = stageRows[0];
+  if (!stage) {
+    response.status(404).json({ error: "STAGE_NOT_FOUND", message: "مرحله پیدا نشد." });
+    return;
+  }
+  if (!input.data.isActive && stage.stage_type === "reception") {
+    const [doctorStages] = await database.execute<Array<RowDataPacket>>(
+      "SELECT id FROM service_stages WHERE department_id = ? AND stage_type = 'doctor' LIMIT 1",
+      [stage.department_id]
+    );
+    if (doctorStages.length) {
+      response.status(409).json({ error: "RECEPTION_REQUIRED", message: "تا زمانی که مرحله اتاق پزشک وجود دارد، مرحله پذیرش را نمی‌توان غیرفعال کرد." });
+      return;
+    }
+  }
+  if (input.data.isActive && stage.stage_type === "doctor") {
+    const [receptionStages] = await database.execute<Array<RowDataPacket>>(
+      "SELECT id FROM service_stages WHERE department_id = ? AND stage_type = 'reception' AND is_active = 1 LIMIT 1",
+      [stage.department_id]
+    );
+    if (!receptionStages.length) {
+      response.status(409).json({ error: "RECEPTION_REQUIRED", message: "برای فعال‌کردن مرحله اتاق پزشک، ابتدا مرحله پذیرش باید فعال باشد." });
+      return;
+    }
+  }
   const [result] = await database.execute<ResultSetHeader>(
     "UPDATE service_stages SET is_active = ? WHERE id = ?",
     [input.data.isActive ? 1 : 0, stageId]
@@ -261,6 +290,17 @@ router.delete("/stages/:stageId", async (request, response) => {
       await connection.rollback();
       response.status(404).json({ error: "STAGE_NOT_FOUND", message: "مرحله پیدا نشد." });
       return;
+    }
+    if (stage.stage_type === "reception") {
+      const [doctorStages] = await connection.execute<Array<RowDataPacket>>(
+        "SELECT id FROM service_stages WHERE department_id = ? AND stage_type = 'doctor' LIMIT 1",
+        [stage.department_id]
+      );
+      if (doctorStages.length) {
+        await connection.rollback();
+        response.status(409).json({ error: "RECEPTION_REQUIRED", message: "ابتدا مرحله اتاق پزشک را حذف کنید؛ مرحله پذیرش پیش‌نیاز آن است." });
+        return;
+      }
     }
     const [stageCount] = await connection.execute<Array<RowDataPacket>>(
       "SELECT id FROM service_stages WHERE department_id = ? LIMIT 2", [stage.department_id]
@@ -341,14 +381,23 @@ router.post("/:departmentId/stages", async (request, response) => {
     return;
   }
   try {
-    let stageOrder = input.data.stageOrder;
-    if (stageOrder === undefined) {
-      const [orderRows] = await database.execute<StageOrderRow[]>(
-        "SELECT COALESCE(MAX(stage_order), 0) + 1 AS next_order FROM service_stages WHERE department_id = ?",
-        [departmentId]
-      );
-      stageOrder = orderRows[0]!.next_order;
+    const [existingStages] = await database.execute<Array<RowDataPacket>>(
+      "SELECT id, stage_type, is_active FROM service_stages WHERE department_id = ?",
+      [departmentId]
+    );
+    if (existingStages.length >= 2) {
+      response.status(409).json({ error: "MAX_STAGES_REACHED", message: "هر بخش حداکثر دو مرحله دارد: پذیرش و اتاق پزشک." });
+      return;
     }
+    if (existingStages.some((stage) => stage.stage_type === input.data.stageType)) {
+      response.status(409).json({ error: "DUPLICATE_STAGE_TYPE", message: "این نوع مرحله قبلاً برای این بخش تعریف شده است." });
+      return;
+    }
+    if (input.data.stageType === "doctor" && !existingStages.some((stage) => stage.stage_type === "reception" && stage.is_active)) {
+      response.status(409).json({ error: "RECEPTION_REQUIRED", message: "ابتدا باید مرحله پذیرش را ایجاد و فعال کنید." });
+      return;
+    }
+    const stageOrder = input.data.stageType === "reception" ? 1 : 2;
     const [existingGroups] = await database.execute<Array<{ id: number } & RowDataPacket>>(
       "SELECT dg.id FROM display_groups dg JOIN service_stages ss ON ss.display_group_id = dg.id WHERE ss.department_id = ? AND dg.is_active = 1 ORDER BY dg.display_order, dg.id LIMIT 1",
       [departmentId]
