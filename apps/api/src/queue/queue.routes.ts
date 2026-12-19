@@ -171,7 +171,7 @@ router.post(
 
       const allowedOutcomes = isReceptionPoint && isStaff
         ? hasReferralDestination ? ["refer", "no_show"] : ["served"]
-        : isDoctorStage && isDoctor
+        : isDoctorStage && (isDoctor || isStaff)
           ? ["served", "no_show"]
           : [];
 
