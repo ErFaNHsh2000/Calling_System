@@ -31,6 +31,7 @@ interface PointWorkflowRow extends RowDataPacket {
   stage_id: number;
   department_code: string;
   stage_code: string;
+  is_paused: number;
 }
 
 interface CounterRow extends RowDataPacket {
@@ -44,6 +45,39 @@ interface QueueTicketRow extends RowDataPacket {
 }
 
 const router = Router();
+
+const pauseServicePointSchema = z.object({ isPaused: z.boolean() }).strict();
+
+router.patch(
+  "/service-point/pause",
+  authenticate,
+  requireRoles("staff", "doctor"),
+  async (request, response) => {
+    const input = pauseServicePointSchema.safeParse(request.body);
+    if (!input.success) {
+      response.status(400).json({ error: "VALIDATION_ERROR", message: "وضعیت بستن نوبت معتبر نیست." });
+      return;
+    }
+    const servicePointId = request.auth!.servicePointIds[0];
+    if (!servicePointId) {
+      response.status(403).json({ error: "SERVICE_POINT_REQUIRED", message: "این نشست به محل خدمت مشخصی متصل نیست." });
+      return;
+    }
+    const [result] = await database.execute<ResultSetHeader>(
+      "UPDATE service_points SET is_paused = ? WHERE id = ? AND is_active = 1",
+      [input.data.isPaused ? 1 : 0, servicePointId]
+    );
+    if (!result.affectedRows) {
+      response.status(404).json({ error: "SERVICE_POINT_NOT_FOUND", message: "محل خدمت فعال پیدا نشد." });
+      return;
+    }
+    publishQueueUpdate(input.data.isPaused ? "service-point:paused" : "service-point:resumed");
+    response.json({
+      isPaused: input.data.isPaused,
+      message: input.data.isPaused ? "فراخوانی این محل خدمت موقتاً بسته شد." : "فراخوانی این محل خدمت دوباره فعال شد."
+    });
+  }
+);
 
 const issueTicketSchema = z.object({
   departmentCode: z.string().trim().min(2).max(50).regex(/^[a-z0-9][a-z0-9-]*$/)
@@ -330,6 +364,15 @@ router.post(
         response.status(403).json({
           error: "SERVICE_POINT_UNAVAILABLE",
           message: "محل خدمت انتخاب‌شده فعال نیست."
+        });
+        return;
+      }
+
+      if (point.is_paused) {
+        await connection.rollback();
+        response.status(409).json({
+          error: "SERVICE_POINT_PAUSED",
+          message: "فراخوانی این محل خدمت موقتاً بسته است. ابتدا آن را باز کنید."
         });
         return;
       }
