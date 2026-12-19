@@ -38,7 +38,7 @@ const createDepartmentSchema = z.object({
   displayOrder: z.number().int().min(0).max(10000).default(0),
   stages: z.array(stageSchema).min(1).max(2)
 }).strict().refine((value) =>
-  new Set(value.stages.map((stage) => stage.stageType)).size === value.stages.length && value.stages.some((stage) => stage.stageType === 'reception') && new Set(value.stages.map((stage) => stage.stageOrder).filter((order) => order !== undefined)).size === value.stages.filter((stage) => stage.stageOrder !== undefined).length,
+  new Set(value.stages.map((stage) => stage.stageType)).size === value.stages.length && value.stages.some((stage) => stage.stageType === 'reception') && value.stages.every((stage) => stage.stageOrder === undefined || stage.stageOrder === (stage.stageType === 'reception' ? 1 : 2)) && new Set(value.stages.map((stage) => stage.stageOrder).filter((order) => order !== undefined)).size === value.stages.filter((stage) => stage.stageOrder !== undefined).length,
   { message: "Stage codes and stage orders must be unique within a department." }
 );
 const updateDepartmentSchema = z.object({
