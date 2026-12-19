@@ -21,6 +21,7 @@ interface CurrentTicketRow extends RowDataPacket {
 interface ServicePointStateRow extends RowDataPacket {
   service_point_id: number;
   service_point_name: string;
+  point_type: "reception" | "room" | "other";
   department_id: number;
   department_code: string;
   department_name: string;
@@ -86,7 +87,7 @@ router.get(
     }
 
     const [points] = await database.execute<ServicePointStateRow[]>(
-      `SELECT sp.id AS service_point_id, sp.name AS service_point_name, d.is_paused,
+      `SELECT sp.id AS service_point_id, sp.name AS service_point_name, sp.point_type, d.is_paused,
               d.id AS department_id, d.code AS department_code,
               d.name AS department_name,
               ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name
@@ -111,6 +112,7 @@ router.get(
         servicePoint: {
           id: point.service_point_id,
           name: point.service_point_name,
+          pointType: point.point_type,
           isPaused: Boolean(point.is_paused),
           department: { id: point.department_id, code: point.department_code, name: point.department_name },
           stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
@@ -153,6 +155,7 @@ router.get(
       servicePoint: {
         id: point.service_point_id,
         name: point.service_point_name,
+        pointType: point.point_type,
         isPaused: Boolean(point.is_paused),
         department: { id: point.department_id, code: point.department_code, name: point.department_name },
         stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
