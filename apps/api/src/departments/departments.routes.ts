@@ -238,6 +238,70 @@ router.patch("/stages/:stageId", async (request, response) => {
   response.json({ message: "وضعیت مرحله به‌روزرسانی شد." });
 });
 
+
+router.delete("/stages/:stageId", async (request, response) => {
+  const stageId = parseId(request.params.stageId ?? "");
+  if (!stageId) {
+    response.status(400).json({ error: "INVALID_STAGE_ID", message: "شناسه مرحله معتبر نیست." });
+    return;
+  }
+  const connection = await database.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [stages] = await connection.execute<Array<StageRow>>(
+      "SELECT id, department_id, code, name, stage_order, is_active, display_group_id FROM service_stages WHERE id = ? FOR UPDATE",
+      [stageId]
+    );
+    const stage = stages[0];
+    if (!stage) {
+      await connection.rollback();
+      response.status(404).json({ error: "STAGE_NOT_FOUND", message: "مرحله پیدا نشد." });
+      return;
+    }
+    const [tickets] = await connection.execute<Array<RowDataPacket>>(
+      "SELECT id FROM tickets WHERE current_stage_id = ? LIMIT 1", [stageId]
+    );
+    const [events] = await connection.execute<Array<RowDataPacket>>(
+      "SELECT id FROM ticket_events WHERE from_stage_id = ? OR to_stage_id = ? LIMIT 1", [stageId, stageId]
+    );
+    if (tickets.length || events.length) {
+      await connection.rollback();
+      response.status(409).json({
+        error: "STAGE_HAS_HISTORY",
+        message: "این مرحله در سوابق نوبت‌ها استفاده شده است و برای حفظ تاریخچه قابل حذف نیست. می‌توانید آن را غیرفعال کنید."
+      });
+      return;
+    }
+    const [points] = await connection.execute<Array<PointRow>>(
+      "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points WHERE stage_id = ?",
+      [stageId]
+    );
+    for (const point of points) {
+      await connection.execute("DELETE FROM user_service_points WHERE service_point_id = ?", [point.id]);
+    }
+    await connection.execute("DELETE FROM service_points WHERE stage_id = ?", [stageId]);
+    await connection.execute("DELETE FROM stage_queue_counters WHERE stage_id = ?", [stageId]);
+    await connection.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_deleted', 'service_stage', ?, ?)",
+      [request.auth!.id, stageId, JSON.stringify({ departmentId: stage.department_id, name: stage.name })]
+    );
+    await connection.execute("DELETE FROM service_stages WHERE id = ?", [stageId]);
+    if (stage.display_group_id !== null) {
+      const [remaining] = await connection.execute<Array<RowDataPacket>>(
+        "SELECT id FROM service_stages WHERE display_group_id = ? LIMIT 1", [stage.display_group_id]
+      );
+      if (!remaining.length) await connection.execute("DELETE FROM display_groups WHERE id = ?", [stage.display_group_id]);
+    }
+    await connection.commit();
+    response.json({ message: "مرحله و محل‌های خدمت وابسته به آن حذف شدند." });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
 router.post("/:departmentId/stages", async (request, response) => {
   const departmentId = parseId(request.params.departmentId ?? "");
   if (!departmentId) {
