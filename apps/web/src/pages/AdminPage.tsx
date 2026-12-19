@@ -511,7 +511,39 @@ export default function AdminPage() {
               <div className="admin-section-title"><div><h2>وضعیت بخش‌ها</h2><p>آخرین وضعیت بخش‌های تعریف‌شده</p></div><button type="button" onClick={() => setActiveSection("departments")}>مدیریت بخش‌ها</button></div>
               {departments.length === 0 ? <p className="admin-empty">{loaded ? "هنوز بخشی ثبت نشده است." : "در حال دریافت اطلاعات..."}</p> : (
                 <div className="admin-department-list">
-                  {departments.map((department) => {
+                  {departments.map((department) => (
+                    <div className="admin-department-row" key={department.id}>
+                      <span className="admin-department-dot" />
+                      <strong>{department.name}</strong>
+                      <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
+                      {department.isPaused && <span className="admin-status paused">صدور نوبت متوقف</span>}
+                      <small>{department.stages.reduce((total, stage) => total + stage.servicePoints.length, 0).toLocaleString("fa-IR")} محل خدمت</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : activeSection === "departments" ? (
+          <div className="admin-management-page">
+            <div className="admin-section-title">
+              <div><h2>بخش‌های درمانگاه</h2><p>تعریف بخش، مراحل خدمت و وضعیت صدور نوبت</p></div>
+              <button type="button" onClick={() => setShowCreateDepartment((value) => !value)}>{showCreateDepartment ? "بستن فرم" : "افزودن بخش جدید"}</button>
+            </div>
+            {error && <div className="admin-error" role="alert">{error}</div>}
+            {showCreateDepartment && (
+              <form className="admin-form-card" onSubmit={createDepartment}>
+                <h3>تعریف بخش جدید</h3>
+                <div className="admin-form-grid">
+                  <label>نام بخش<input required value={newDepartment.name} onChange={(e) => setNewDepartment({ ...newDepartment, name: e.target.value })} placeholder="مثلاً قلب و عروق" /></label>
+                  <label>عنوان مرحله اول<input required value={newDepartment.stageName} onChange={(e) => setNewDepartment({ ...newDepartment, stageName: e.target.value })} /></label>
+                  <label>ترتیب نمایش<input type="number" min="0" value={newDepartment.displayOrder} onChange={(e) => setNewDepartment({ ...newDepartment, displayOrder: e.target.value })} /></label>
+                </div>
+                <p className="admin-form-note">پس از ساخت بخش، می‌توانید مراحل بعدی و محل‌های خدمت را جداگانه اضافه کنید.</p>
+                <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "در حال ذخیره..." : "ایجاد بخش"}</button>
+              </form>
+            )}
+            {departments.map((department) => {
               const expanded = expandedDepartmentId === department.id;
               const departmentNameDraft = departmentDrafts[department.id] ?? department.name;
               return (
