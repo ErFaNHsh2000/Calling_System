@@ -21,7 +21,6 @@ type UserDraft = { username: string; displayName: string; password: string; role
 const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
   { id: "departments", label: "مدیریت بخش‌ها", hint: "بخش‌ها و مراحل خدمت" },
-  { id: "service-points", label: "محل‌های خدمت", hint: "پذیرش‌ها و اتاق‌ها" },
   { id: "display", label: "مدیریت نمایشگر", hint: "گروه‌ها و تصاویر سالن" },
   { id: "users", label: "مدیریت کاربران", hint: "حساب‌ها و دسترسی‌ها" },
   { id: "reports", label: "گزارش‌ها و سوابق", hint: "آمار و تاریخچه" },
@@ -624,19 +623,6 @@ export default function AdminPage() {
                 {!displaySlides.length && <p className="admin-empty">هنوز تصویری برای اسلایدر بارگذاری نشده است.</p>}
               </div>
             </section>
-          </div>
-        ) : activeSection === "service-points" ? (
-          <div className="admin-management-page">
-            {error && <div className="admin-error" role="alert">{error}</div>}
-            <div className="admin-section-title"><div><h2>محل‌های خدمت</h2><p>فهرست پذیرش‌ها و اتاق‌ها به تفکیک بخش و مرحله</p></div><button type="button" onClick={() => setActiveSection("departments")}>مدیریت بخش‌ها و افزودن محل خدمت</button></div>
-            {departments.flatMap((department) => department.stages.flatMap((stage) => stage.servicePoints.map((point) => ({ department, stage, point })))).map(({ department, stage, point }) => (
-              <article className="admin-service-point-card" key={point.id}>
-                <div><strong>{point.name}</strong><small>{department.name} · {stage.name} · {point.code}</small></div>
-                <span className={point.isActive ? "admin-status active" : "admin-status inactive"}>{point.isActive ? "فعال" : "غیرفعال"}</span>
-                <button type="button" onClick={() => void toggleServicePoint(point)} disabled={saving}>{point.isActive ? "غیرفعال‌کردن" : "فعال‌کردن"}</button>
-              </article>
-            ))}
-            {departments.every((department) => department.stages.every((stage) => stage.servicePoints.length === 0)) && <p className="admin-empty">محل خدمتی ثبت نشده است.</p>}
           </div>
         ) : activeSection === "users" ? (
           <div className="admin-management-page">
