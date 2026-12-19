@@ -86,7 +86,7 @@ router.get(
     }
 
     const [points] = await database.execute<ServicePointStateRow[]>(
-      `SELECT sp.id AS service_point_id, sp.name AS service_point_name, sp.is_paused,
+      `SELECT sp.id AS service_point_id, sp.name AS service_point_name, d.is_paused,
               d.id AS department_id, d.code AS department_code,
               d.name AS department_name,
               ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name
