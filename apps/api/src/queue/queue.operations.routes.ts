@@ -450,7 +450,7 @@ router.post(
       );
 
       await connection.commit();
-      publishQueueUpdate("ticket:called");
+      publishQueueUpdate("ticket:called", ticket.id);
       response.json({
         ticket: {
           id: ticket.id,
@@ -546,7 +546,7 @@ router.post(
       );
 
       await connection.commit();
-      publishQueueUpdate("ticket:repeated");
+      publishQueueUpdate("ticket:repeated", ticket.id);
       response.json({
         ticket: {
           id: ticket.id,
