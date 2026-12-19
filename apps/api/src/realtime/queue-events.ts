@@ -1,6 +1,7 @@
 export interface QueueUpdateEvent {
   eventType: string;
   occurredAt: string;
+  ticketId?: number;
 }
 
 type QueueEventPublisher = (event: QueueUpdateEvent) => void;
@@ -11,11 +12,12 @@ export function configureQueueEventPublisher(nextPublisher: QueueEventPublisher)
   publisher = nextPublisher;
 }
 
-export function publishQueueUpdate(eventType: string): void {
+export function publishQueueUpdate(eventType: string, ticketId?: number): void {
   if (!publisher) return;
 
   publisher({
     eventType,
-    occurredAt: new Date().toISOString()
+    occurredAt: new Date().toISOString(),
+    ...(ticketId === undefined ? {} : { ticketId })
   });
 }
