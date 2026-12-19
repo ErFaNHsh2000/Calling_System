@@ -357,6 +357,11 @@ export default function AdminPage() {
     });
   }
 
+  async function deleteUser(user: User) {
+    if (!window.confirm(`حساب «${user.username}» برای همیشه حذف شود؟ سوابق نوبت و گزارش‌ها باقی می‌مانند، اما دیگر به این حساب متصل نخواهند بود. این عملیات قابل بازگشت نیست.`)) return;
+    await mutate(() => request(`/api/admin/users/${user.id}`, "DELETE"));
+  }
+
   async function toggleUserStatus(user: User) {
     await mutate(() => request(`/api/admin/users/${user.id}/status`, "PATCH", { isActive: !user.isActive }));
   }
@@ -697,6 +702,7 @@ export default function AdminPage() {
                       <button type="button" onClick={() => openEditUser(user)}>ویرایش</button>
                       <button type="button" onClick={() => { setPasswordResetUserId(user.id); setPasswordDraft(""); setShowUserForm(false); }}>تغییر رمز</button>
                       <button type="button" onClick={() => void toggleUserStatus(user)} disabled={saving}>{user.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
+                      <button type="button" className="admin-danger-button" onClick={() => void deleteUser(user)} disabled={saving}>حذف کامل</button>
                     </div>
                   )}
                 </article>
