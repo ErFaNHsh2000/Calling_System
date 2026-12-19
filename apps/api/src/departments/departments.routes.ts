@@ -211,6 +211,33 @@ router.patch("/:departmentId", async (request, response) => {
   response.json({ message: "تنظیمات بخش به‌روزرسانی شد." });
 });
 
+
+router.patch("/stages/:stageId", async (request, response) => {
+  const stageId = parseId(request.params.stageId ?? "");
+  if (!stageId) {
+    response.status(400).json({ error: "INVALID_STAGE_ID", message: "شناسه مرحله معتبر نیست." });
+    return;
+  }
+  const input = z.object({ isActive: z.boolean() }).strict().safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    return;
+  }
+  const [result] = await database.execute<ResultSetHeader>(
+    "UPDATE service_stages SET is_active = ? WHERE id = ?",
+    [input.data.isActive ? 1 : 0, stageId]
+  );
+  if (!result.affectedRows) {
+    response.status(404).json({ error: "STAGE_NOT_FOUND", message: "مرحله پیدا نشد." });
+    return;
+  }
+  await database.execute(
+    "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_updated', 'service_stage', ?, ?)",
+    [request.auth!.id, stageId, JSON.stringify(input.data)]
+  );
+  response.json({ message: "وضعیت مرحله به‌روزرسانی شد." });
+});
+
 router.post("/:departmentId/stages", async (request, response) => {
   const departmentId = parseId(request.params.departmentId ?? "");
   if (!departmentId) {
