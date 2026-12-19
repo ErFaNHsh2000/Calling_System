@@ -61,7 +61,7 @@ router.get("/login-options", async (_request, response) => {
               ORDER BY d.display_order, sp.display_order
               SEPARATOR '، '
             ) AS service_point_labels,
-            COUNT(DISTINCT sp.id) AS service_point_count
+            COUNT(DISTINCT CASE WHEN d.id IS NOT NULL AND ss.id IS NOT NULL THEN sp.id END) AS service_point_count
      FROM users u
      JOIN user_roles ur ON ur.user_id = u.id
      JOIN roles r ON r.id = ur.role_id
