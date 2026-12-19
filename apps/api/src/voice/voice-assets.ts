@@ -59,7 +59,7 @@ export async function ensureAnnouncementAudio(
     throw new Error("Ticket number must be between 0 and 99999.");
   }
 
-  const announcement = `شماره ${toPersianDigits(ticketNumber)}، به ${toPersianDigits(servicePointName.trim())}`;
+  const announcement = `شماره ${toPersianDigits(ticketNumber)} به ${toPersianDigits(servicePointName.trim())}`;
   const relativePath = `announcements/${servicePointId}-${ticketNumber}.mp3`;
   await ensureAudio(relativePath, announcement);
   return `/uploads/voice/${relativePath}`;
