@@ -25,8 +25,7 @@ interface StageRow extends RowDataPacket {
 }
 
 interface WorkflowRow extends RowDataPacket {
-  department_code: string;
-  stage_code: string;
+  stage_type: 'reception' | 'doctor';
 }
 
 interface CounterRow extends RowDataPacket {
@@ -129,10 +128,9 @@ router.post(
       }
 
       const [workflowRows] = await connection.execute<WorkflowRow[]>(
-        `SELECT d.code AS department_code, ss.code AS stage_code
-         FROM departments d
-         JOIN service_stages ss ON ss.department_id = d.id
-         WHERE d.id = ? AND ss.id = ?`,
+        `SELECT ss.stage_type
+         FROM service_stages ss
+         WHERE ss.department_id = ? AND ss.id = ?`,
         [ticket.department_id, ticket.current_stage_id]
       );
       const workflow = workflowRows[0];
@@ -148,13 +146,12 @@ router.post(
 
       const isStaff = request.auth!.roles.includes("staff");
       const isDoctor = request.auth!.roles.includes("doctor");
-      const isDoctorStage =
-        workflow.department_code === "general-practice" && workflow.stage_code === "doctor";
+      const isDoctorStage = workflow.stage_type === "doctor";
       const isReceptionPoint = currentPoints[0]?.point_type === "reception";
-      const [referralStages] = await connection.execute<StageRow[]>(
+      `const [referralStages] = await connection.execute<StageRow[]>(
         `SELECT ss.id, ss.department_id, ss.name, ss.stage_order
          FROM service_stages ss
-         WHERE ss.department_id = ? AND ss.is_active = 1
+         WHERE ss.department_id = ? AND ss.stage_type = 'doctor' AND ss.is_active = 1
            AND ss.stage_order > (
              SELECT stage_order FROM service_stages WHERE id = ?
            )
