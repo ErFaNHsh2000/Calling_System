@@ -43,7 +43,6 @@ const servicePointIdsSchema = z.array(z.number().int().positive()).max(50).refin
 
 const createUserSchema = z.object({
   username: usernameSchema,
-  displayName: displayNameSchema,
   password: passwordSchema,
   roleCode: z.string().trim().min(1).max(50),
   servicePointIds: servicePointIdsSchema.default([])
@@ -246,7 +245,11 @@ router.get("/", async (request, response) => {
 router.post("/", async (request, response) => {
   const input = createUserSchema.safeParse(request.body);
   if (!input.success) {
-    response.status(400).json({ error: "VALIDATION_ERROR", details: input.error.flatten() });
+    response.status(400).json({
+      error: "VALIDATION_ERROR",
+      message: "اطلاعات واردشده معتبر نیست. نام کاربری، رمز عبور، نقش و محل خدمت را بررسی کنید.",
+      details: input.error.flatten()
+    });
     return;
   }
 
@@ -259,7 +262,7 @@ router.post("/", async (request, response) => {
     const passwordHash = await bcrypt.hash(input.data.password, 12);
     const [insert] = await connection.execute<ResultSetHeader>(
       "INSERT INTO users (username, password_hash, display_name) VALUES (?, ?, ?)",
-      [input.data.username, passwordHash, input.data.displayName]
+      [input.data.username, passwordHash, input.data.username]
     );
     const userId = insert.insertId;
     await connection.execute("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", [userId, roleId]);
@@ -279,7 +282,7 @@ router.post("/", async (request, response) => {
       })]
     );
     await connection.commit();
-    response.status(201).json({ user: { id: userId, username: input.data.username, displayName: input.data.displayName, role: input.data.roleCode } });
+    response.status(201).json({ user: { id: userId, username: input.data.username, role: input.data.roleCode } });
   } catch (error) {
     await connection.rollback();
     if (isDuplicateEntry(error)) {
