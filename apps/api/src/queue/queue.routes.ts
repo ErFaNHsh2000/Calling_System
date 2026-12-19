@@ -116,7 +116,7 @@ router.post(
       }
 
       const [currentPoints] = await connection.execute<RowDataPacket[]>(
-        "SELECT id FROM service_points WHERE id = ? AND stage_id = ? AND department_id = ? AND is_active = 1",
+        "SELECT id, point_type FROM service_points WHERE id = ? AND stage_id = ? AND department_id = ? AND is_active = 1",
         [servicePointId, ticket.current_stage_id, ticket.department_id]
       );
       if (!currentPoints[0]) {
@@ -152,15 +152,13 @@ router.post(
         workflow.department_code === "general-practice" && workflow.stage_code === "registration";
       const isDoctorStage =
         workflow.department_code === "general-practice" && workflow.stage_code === "doctor";
-      const isSingleStageReception =
-        ["laboratory", "radiology"].includes(workflow.department_code) &&
-        workflow.stage_code === "reception";
+      const isReceptionPoint = currentPoints[0]?.point_type === "reception";
 
       const allowedOutcomes = isGeneralRegistration && isStaff
         ? ["refer", "no_show"]
         : isDoctorStage && isDoctor
           ? ["served", "no_show"]
-          : isSingleStageReception && isStaff
+          : isReceptionPoint && isStaff
             ? ["served"]
             : [];
 
