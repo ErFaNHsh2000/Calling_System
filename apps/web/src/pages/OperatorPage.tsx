@@ -209,7 +209,7 @@ export default function OperatorPage() {
   const point = operatorState?.servicePoint;
   const isRegistration = point?.department.code === "general-practice" && point.stage.code === "registration";
   const isDoctor = point?.department.code === "general-practice" && point.stage.code === "doctor";
-  const isSingleStage = ["laboratory", "radiology"].includes(point?.department.code ?? "");
+  const isReception = point?.pointType === "reception";
   const current = operatorState?.currentTicket;
 
   if (token && !authChecked) {
@@ -325,7 +325,7 @@ export default function OperatorPage() {
                               <button className="danger-button" disabled={busy} onClick={() => void runAction(`/api/queue/tickets/${current.id}/stage-outcome`, "POST", { outcome: "no_show" })}>عدم مراجعه</button>
                             </>
                           )}
-                          {(isDoctor || isSingleStage) && (
+                          {(isDoctor || (isReception && !isRegistration)) && (
                             <button disabled={busy} onClick={() => void runAction(`/api/queue/tickets/${current.id}/stage-outcome`, "POST", { outcome: "served" })}>{isDoctor ? "ویزیت انجام شد" : "انجام پذیرش"}</button>
                           )}
                           {isDoctor && (
