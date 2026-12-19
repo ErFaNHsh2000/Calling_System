@@ -36,7 +36,7 @@ interface ServicePointRow extends RowDataPacket {
 const router = Router();
 router.use(authenticate, requireRoles("admin"));
 
-const usernameSchema = z.string().trim().min(3).max(100).regex(/^[A-Za-z0-9._-]+$/);
+const usernameSchema = z.string().trim().min(3).max(100).regex(/^[\\p{L}\\p{N} ._-]+$/u, { message: "نام کاربری فقط می‌تواند شامل حروف فارسی یا انگلیسی، عدد، فاصله، نقطه، خط تیره و زیرخط باشد." });
 const displayNameSchema = z.string().trim().min(1).max(150);
 const passwordSchema = z.string().min(5).max(200);
 const servicePointIdsSchema = z.array(z.number().int().positive()).max(50).refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate service point IDs are not allowed." });
