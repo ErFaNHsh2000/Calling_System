@@ -148,7 +148,7 @@ router.post(
       const isDoctor = request.auth!.roles.includes("doctor");
       const isDoctorStage = workflow.stage_type === "doctor";
       const isReceptionPoint = currentPoints[0]?.point_type === "reception";
-      `const [referralStages] = await connection.execute<StageRow[]>(
+      const [referralStages] = await connection.execute<StageRow[]>(
         `SELECT ss.id, ss.department_id, ss.name, ss.stage_order
          FROM service_stages ss
          WHERE ss.department_id = ? AND ss.stage_type = 'doctor' AND ss.is_active = 1
