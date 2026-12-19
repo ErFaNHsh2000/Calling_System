@@ -234,7 +234,7 @@ export default function OperatorPage() {
           <h2>ورود کارکنان</h2>
           <p>برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
           <form onSubmit={submitLogin} className="operator-form">
-            <label>نوع حساب کاربری
+            <label>حساب کاربری
               <select
                 autoComplete="username"
                 value={username}
