@@ -378,6 +378,37 @@ export default function AdminPage() {
     });
   }
 
+            const userForm = showUserForm ? (
+              <form className="admin-form-card" onSubmit={saveUser}>
+                <h3>{editingUserId ? "ویرایش حساب کاربری" : "ایجاد حساب کاربری"}</h3>
+                <div className="admin-form-grid">
+                  <label>نام کاربری<input required minLength={3} value={userDraft.username} onChange={(e) => setUserDraft({ ...userDraft, username: e.target.value })} placeholder="مثلاً reception1" /></label>
+                  {!editingUserId && <label>رمز عبور اولیه<input required minLength={5} type="password" value={userDraft.password} onChange={(e) => setUserDraft({ ...userDraft, password: e.target.value })} /></label>}
+                  <label>نقش کاربر<select value={userDraft.roleCode} onChange={(e) => setUserDraft({ ...userDraft, roleCode: e.target.value, servicePointIds: e.target.value === "admin" ? [] : userDraft.servicePointIds })}>{roleOptions.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label>
+                </div>
+                {userDraft.roleCode !== "admin" && (
+                  <div className="admin-user-point-picker">
+                    <strong>محل‌های خدمت مجاز</strong>
+                    <p>کاربر فقط می‌تواند از محل‌های خدمتی که اینجا انتخاب می‌کنید وارد شود.</p>
+                    {servicePointOptions.length ? (
+                      <div className="admin-user-point-grid">
+                        {servicePointOptions.map((point) => (
+                          <label key={point.id}>
+                            <input type="checkbox" checked={userDraft.servicePointIds.includes(point.id)} onChange={(e) => setUserDraft({ ...userDraft, servicePointIds: e.target.checked ? [...userDraft.servicePointIds, point.id] : userDraft.servicePointIds.filter((id) => id !== point.id) })} />
+                            <span><strong>{point.name}</strong><small>{point.departmentName} · {point.stageName}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : <p className="admin-empty">برای اتصال کاربر ابتدا محل خدمت فعال تعریف کنید.</p>}
+                  </div>
+                )}
+                <div className="admin-user-form-actions">
+                  <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "در حال ذخیره..." : editingUserId ? "ذخیره تغییرات" : "ایجاد کاربر"}</button>
+                  <button type="button" onClick={() => setShowUserForm(false)}>انصراف</button>
+                </div>
+              </form>
+            ) : null;
+
   const activeDepartments = departments.filter((item) => item.isActive).length;
   const pausedDepartments = departments.filter((item) => item.isPaused).length;
   const activeUsers = users.filter((item) => item.isActive).length;
@@ -648,39 +679,10 @@ export default function AdminPage() {
           <div className="admin-management-page">
             <div className="admin-section-title">
               <div><h2>مدیریت کاربران</h2><p>ساخت حساب، تعیین نقش و اتصال به محل‌های خدمت</p></div>
-              <button type="button" onClick={() => showUserForm ? setShowUserForm(false) : openCreateUser()}>{showUserForm ? "بستن فرم" : "افزودن کاربر"}</button>
+              <button type="button" onClick={() => showUserForm && !editingUserId ? setShowUserForm(false) : openCreateUser()}>{showUserForm && !editingUserId ? "بستن فرم" : "افزودن کاربر"}</button>
             </div>
             {error && <div className="admin-error" role="alert">{error}</div>}
-            {showUserForm && (
-              <form className="admin-form-card" onSubmit={saveUser}>
-                <h3>{editingUserId ? "ویرایش حساب کاربری" : "ایجاد حساب کاربری"}</h3>
-                <div className="admin-form-grid">
-                  <label>نام کاربری<input required minLength={3} value={userDraft.username} onChange={(e) => setUserDraft({ ...userDraft, username: e.target.value })} placeholder="مثلاً reception1" /></label>
-                  {!editingUserId && <label>رمز عبور اولیه<input required minLength={5} type="password" value={userDraft.password} onChange={(e) => setUserDraft({ ...userDraft, password: e.target.value })} /></label>}
-                  <label>نقش کاربر<select value={userDraft.roleCode} onChange={(e) => setUserDraft({ ...userDraft, roleCode: e.target.value, servicePointIds: e.target.value === "admin" ? [] : userDraft.servicePointIds })}>{roleOptions.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label>
-                </div>
-                {userDraft.roleCode !== "admin" && (
-                  <div className="admin-user-point-picker">
-                    <strong>محل‌های خدمت مجاز</strong>
-                    <p>کاربر فقط می‌تواند از محل‌های خدمتی که اینجا انتخاب می‌کنید وارد شود.</p>
-                    {servicePointOptions.length ? (
-                      <div className="admin-user-point-grid">
-                        {servicePointOptions.map((point) => (
-                          <label key={point.id}>
-                            <input type="checkbox" checked={userDraft.servicePointIds.includes(point.id)} onChange={(e) => setUserDraft({ ...userDraft, servicePointIds: e.target.checked ? [...userDraft.servicePointIds, point.id] : userDraft.servicePointIds.filter((id) => id !== point.id) })} />
-                            <span><strong>{point.name}</strong><small>{point.departmentName} · {point.stageName}</small></span>
-                          </label>
-                        ))}
-                      </div>
-                    ) : <p className="admin-empty">برای اتصال کاربر ابتدا محل خدمت فعال تعریف کنید.</p>}
-                  </div>
-                )}
-                <div className="admin-user-form-actions">
-                  <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "در حال ذخیره..." : editingUserId ? "ذخیره تغییرات" : "ایجاد کاربر"}</button>
-                  <button type="button" onClick={() => setShowUserForm(false)}>انصراف</button>
-                </div>
-              </form>
-            )}
+            {showUserForm && !editingUserId && userForm}
             <div className="admin-user-list">
               {users.map((user) => (
                 <article className="admin-user-card" key={user.id}>
@@ -691,6 +693,7 @@ export default function AdminPage() {
                   </div>
                   <div className="admin-user-points">{user.roles.includes("admin") ? "دسترسی مدیر سیستم" : user.servicePoints.length ? user.servicePoints.map((point) => point.departmentName + " · " + point.name).join("، ") : "هیچ محل خدمتی برای این کاربر تعیین نشده است."}</div>
                   <div className="admin-user-meta">آخرین ورود: {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString("fa-IR") : "هنوز وارد نشده است"}</div>
+                  {showUserForm && editingUserId === user.id && userForm}
                   {passwordResetUserId === user.id ? (
                     <form className="admin-user-password-form" onSubmit={(e) => { e.preventDefault(); void resetUserPassword(user.id); }}>
                       <input type="password" minLength={5} required placeholder="رمز عبور جدید" value={passwordDraft} onChange={(e) => setPasswordDraft(e.target.value)} />
