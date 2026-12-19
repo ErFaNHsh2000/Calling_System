@@ -544,6 +544,8 @@ button, input, select, textarea { font-family: inherit; }
 .ticket-department span { font-size:17px; font-weight:700; }
 .ticket-department small { color:var(--muted); font-size:11px; }
 .ticket-department.selected { border:2px solid #0ea5e9; background:rgb(14 165 233 / 12%); }
+.ticket-department:disabled { opacity:.42; filter:grayscale(.85); cursor:not-allowed; border-style:dashed; box-shadow:none; }
+.ticket-department:disabled small { color:var(--muted); }
 .ticket-submit { width:100%; min-height:54px; margin-top:24px; border:0; border-radius:12px; color:white; background:linear-gradient(110deg,#0369a1,#0891b2); font:inherit; font-size:16px; font-weight:800; cursor:pointer; }
 .ticket-submit:disabled { opacity:.45; cursor:not-allowed; }
 .ticket-empty { padding:28px 16px; border:1px dashed var(--border); border-radius:12px; color:var(--muted); text-align:center; line-height:2; }
