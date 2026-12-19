@@ -450,6 +450,15 @@ button, input, select, textarea { font-family: inherit; }
   background:var(--glass-bg); font:inherit; font-size:10px; cursor:pointer;
 }
 .admin-primary-button { color:#fff; background:linear-gradient(120deg,#2563eb,#0e7490); }
+
+.admin-inline-actions .admin-danger-button,
+.admin-stage-heading .admin-danger-button {
+  color:#b42318;
+  border-color:rgba(220,38,38,.35);
+  background:rgba(220,38,38,.08);
+}
+.admin-stage-heading { flex-wrap:wrap; gap:8px; }
+.admin-stage-heading .admin-inline-actions { margin-right:auto; }
 .admin-management-card { display:flex; flex-direction:column; gap:15px; }
 .admin-management-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .admin-management-card-head h3 { margin:5px 0; }
