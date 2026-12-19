@@ -261,6 +261,17 @@ router.delete("/stages/:stageId", async (request, response) => {
       response.status(404).json({ error: "STAGE_NOT_FOUND", message: "مرحله پیدا نشد." });
       return;
     }
+    const [stageCount] = await connection.execute<Array<RowDataPacket>>(
+      "SELECT id FROM service_stages WHERE department_id = ? LIMIT 2", [stage.department_id]
+    );
+    if (stageCount.length <= 1) {
+      await connection.rollback();
+      response.status(409).json({
+        error: "LAST_STAGE",
+        message: "هر بخش باید حداقل یک مرحله داشته باشد. برای حذف آخرین مرحله، ابتدا کل بخش را حذف کنید."
+      });
+      return;
+    }
     const [tickets] = await connection.execute<Array<RowDataPacket>>(
       "SELECT id FROM tickets WHERE current_stage_id = ? OR assigned_service_point_id IN (SELECT id FROM service_points WHERE stage_id = ?) LIMIT 1",
       [stageId, stageId]
@@ -487,6 +498,7 @@ router.delete("/:departmentId", async (request, response) => {
       [departmentId]
     );
     for (const point of points) {
+      await connection.execute("DELETE FROM auth_sessions WHERE service_point_id = ?", [point.id]);
       await connection.execute("DELETE FROM user_service_points WHERE service_point_id = ?", [point.id]);
     }
     if (stageIds.length) {
