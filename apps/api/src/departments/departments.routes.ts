@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { database } from "../db/pool.js";
 import { authenticate, requireRoles } from "../auth/auth.middleware.js";
+import { publishQueueUpdate } from "../realtime/queue-events.js";
 
 interface DepartmentRow extends RowDataPacket {
   id: number; code: string; name: string; description: string | null;
@@ -208,6 +209,7 @@ router.patch("/:departmentId", async (request, response) => {
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'department_updated', 'department', ?, ?)",
     [request.auth!.id, departmentId, JSON.stringify(input.data)]
   );
+  publishQueueUpdate("department_updated");
   response.json({ message: "تنظیمات بخش به‌روزرسانی شد." });
 });
 
@@ -235,6 +237,7 @@ router.patch("/stages/:stageId", async (request, response) => {
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_updated', 'service_stage', ?, ?)",
     [request.auth!.id, stageId, JSON.stringify(input.data)]
   );
+  publishQueueUpdate("service_stage_updated");
   response.json({ message: "وضعیت مرحله به‌روزرسانی شد." });
 });
 
@@ -259,10 +262,12 @@ router.delete("/stages/:stageId", async (request, response) => {
       return;
     }
     const [tickets] = await connection.execute<Array<RowDataPacket>>(
-      "SELECT id FROM tickets WHERE current_stage_id = ? LIMIT 1", [stageId]
+      "SELECT id FROM tickets WHERE current_stage_id = ? OR assigned_service_point_id IN (SELECT id FROM service_points WHERE stage_id = ?) LIMIT 1",
+      [stageId, stageId]
     );
     const [events] = await connection.execute<Array<RowDataPacket>>(
-      "SELECT id FROM ticket_events WHERE from_stage_id = ? OR to_stage_id = ? LIMIT 1", [stageId, stageId]
+      "SELECT id FROM ticket_events WHERE from_stage_id = ? OR to_stage_id = ? OR service_point_id IN (SELECT id FROM service_points WHERE stage_id = ?) LIMIT 1",
+      [stageId, stageId, stageId]
     );
     if (tickets.length || events.length) {
       await connection.rollback();
@@ -294,6 +299,7 @@ router.delete("/stages/:stageId", async (request, response) => {
       if (!remaining.length) await connection.execute("DELETE FROM display_groups WHERE id = ?", [stage.display_group_id]);
     }
     await connection.commit();
+    publishQueueUpdate("service_stage_deleted");
     response.json({ message: "مرحله و محل‌های خدمت وابسته به آن حذف شدند." });
   } catch (error) {
     await connection.rollback();
@@ -502,6 +508,7 @@ router.delete("/:departmentId", async (request, response) => {
       if (!remaining.length) await connection.execute("DELETE FROM display_groups WHERE id = ?", [groupId]);
     }
     await connection.commit();
+    publishQueueUpdate("department_deleted");
     response.json({ message: "بخش و تمام مراحل و محل‌های خدمت وابسته به آن حذف شدند." });
   } catch (error) {
     await connection.rollback();
