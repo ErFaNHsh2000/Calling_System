@@ -121,6 +121,11 @@ body { min-height: 100vh; }
 .operator-form button, .operator-actions button, .next-button { min-height:46px; padding:10px 18px; border:1px solid #0284c7; border-radius:10px; background:#0369a1; color:white; font:inherit; font-weight:700; cursor:pointer; }
 .operator-form button:disabled, .operator-actions button:disabled, .next-button:disabled { opacity:.5; cursor:not-allowed; }
 .operator-context { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:24px 0; padding:18px 20px; border:1px solid #293b52; border-radius:16px; background:#101e30; }
+.operator-header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.operator-header-actions button { min-height:42px; padding:9px 16px; border-radius:11px; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+.pause-button { background:linear-gradient(135deg,#b45309,#d97706); border:1px solid #f59e0b; }
+.resume-button { background:linear-gradient(135deg,#047857,#059669); border:1px solid #34d399; }
+.operator-header-actions button:disabled { opacity:.55; cursor:not-allowed; }
 .operator-context div { display:flex; flex-direction:column; gap:7px; }
 .operator-context span, .operator-stats span { color:#93a4ba; font-size:13px; }
 .operator-context strong { font-size:19px; }
@@ -153,7 +158,9 @@ body { min-height: 100vh; }
 .operator-closed p { color:#94a3b8; }
 @media (max-width:640px) {
   .operator-header { align-items:flex-start; flex-direction:column; }
-  .operator-context { align-items:flex-start; flex-direction:column; }
+  .operator-context { align-items:stretch; flex-direction:column; }
+  .operator-header-actions { width:100%; }
+  .operator-header-actions button { flex:1; }
   .operator-stats { grid-template-columns:1fr 1fr; }
   .current-ticket-card { padding:26px 14px; }
 }
