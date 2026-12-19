@@ -4,12 +4,6 @@ ALTER TABLE service_stages
 
 -- Existing workflows use the first stage for reception and the second stage for doctor service.
 UPDATE service_stages ss
-LEFT JOIN (
-  SELECT stage_id, COUNT(*) AS room_count
-  FROM service_points
-  WHERE point_type = 'room'
-  GROUP BY stage_id
-) rooms ON rooms.stage_id = ss.id
 SET ss.stage_type = CASE
   WHEN ss.code = 'doctor' OR ss.stage_order > 1
     THEN 'doctor'
