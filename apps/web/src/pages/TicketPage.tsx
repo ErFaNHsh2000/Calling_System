@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Department = { id: number; code: string; name: string };
+type Department = { id: number; code: string; name: string; isPaused: boolean };
 type IssuedTicket = {
   ticket: {
     id: number;
@@ -146,10 +146,10 @@ export default function TicketPage() {
                 key={department.id}
                 className="ticket-department"
                 onClick={() => void issueTicket(department)}
-                disabled={Boolean(issuingCode)}
+                disabled={Boolean(issuingCode) || department.isPaused}
               >
                 <span>{department.name}</span>
-                <small>برای دریافت نوبت لمس کنید</small>
+                <small>{department.isPaused ? "صدور نوبت موقتاً غیرفعال است" : "برای دریافت نوبت لمس کنید"}</small>
               </button>
             ))}
           </div>
