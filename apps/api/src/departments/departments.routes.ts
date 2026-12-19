@@ -14,7 +14,6 @@ interface StageRow extends RowDataPacket {
   id: number; department_id: number; code: string; name: string; stage_type: 'reception' | 'doctor';
   stage_order: number; is_active: number; display_group_id: number | null;
 }
-interface StageOrderRow extends RowDataPacket { next_order: number; }
 interface PointRow extends RowDataPacket {
   id: number; department_id: number; stage_id: number; code: string;
   name: string; point_type: "reception" | "room";
@@ -53,7 +52,6 @@ const createPointSchema = z.object({
   stageId: z.number().int().positive(),
   code: codeSchema.optional(),
   name: z.string().trim().min(1).max(150),
-  pointType: z.never().optional(),
   displayOrder: z.number().int().min(0).max(10000).default(0)
 }).strict();
 const updatePointSchema = z.object({
