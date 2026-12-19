@@ -415,7 +415,8 @@ router.post("/:departmentId/stages", async (request, response) => {
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_stage_created', 'service_stage', ?, ?)",
       [request.auth!.id, insert.insertId, JSON.stringify({ departmentId, ...input.data })]
     );
-    response.status(201).json({ stage: { id: insert.insertId, ...input.data } });
+    publishQueueUpdate("service_stage_created");
+    response.status(201).json({ stage: { id: insert.insertId, ...input.data, stageOrder } });
   } catch (error) {
     if (dbError(error, response)) return;
     throw error;
@@ -458,7 +459,8 @@ router.post("/:departmentId/service-points", async (request, response) => {
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_created', 'service_point', ?, ?)",
       [request.auth!.id, insert.insertId, JSON.stringify({ departmentId, ...input.data })]
     );
-    response.status(201).json({ servicePoint: { id: insert.insertId, departmentId, ...input.data, isActive: true } });
+    publishQueueUpdate("service_point_created");
+    response.status(201).json({ servicePoint: { id: insert.insertId, departmentId, ...input.data, pointType: stages[0]!.stage_type === "doctor" ? "room" : "reception", isActive: true } });
   } catch (error) {
     if (dbError(error, response)) return;
     throw error;
@@ -500,6 +502,7 @@ router.patch("/service-points/:servicePointId", async (request, response) => {
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_updated', 'service_point', ?, ?)",
     [request.auth!.id, servicePointId, JSON.stringify(input.data)]
   );
+  publishQueueUpdate("service_point_updated");
   response.json({ message: "محل خدمت به‌روزرسانی شد." });
 });
 
