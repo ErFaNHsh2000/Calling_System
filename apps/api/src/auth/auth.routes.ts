@@ -22,7 +22,6 @@ interface LoginOptionRow extends RowDataPacket {
   username: string;
   display_name: string;
   is_admin: number;
-  service_point_labels: string | null;
   service_point_count: number;
 }
 
@@ -53,19 +52,14 @@ const loginSchema = z.object({
 
 
 router.get("/login-options", async (_request, response) => {
+  // هر ردیف دقیقاً یک حساب کاربری از مدیریت کاربران است؛
+  // محل‌های خدمت در این فهرست تکرار نمی‌شوند و بعد از بررسی رمز انتخاب می‌شوند.
   const [rows] = await database.execute<LoginOptionRow[]>(
     `SELECT u.username, u.display_name,
             MAX(CASE WHEN r.code = 'admin' THEN 1 ELSE 0 END) AS is_admin,
-            GROUP_CONCAT(
-              DISTINCT CASE
-                WHEN sp.point_type = 'reception' THEN CONCAT('پذیرش ', d.name)
-                WHEN sp.point_type = 'room' THEN CONCAT('پزشک ', d.name)
-                ELSE CONCAT(d.name, ' · ', ss.name)
-              END
-              ORDER BY d.display_order, sp.display_order
-              SEPARATOR '، '
-            ) AS service_point_labels,
-            COUNT(DISTINCT CASE WHEN d.id IS NOT NULL AND ss.id IS NOT NULL THEN sp.id END) AS service_point_count
+            COUNT(DISTINCT CASE
+              WHEN d.id IS NOT NULL AND ss.id IS NOT NULL THEN sp.id
+            END) AS service_point_count
      FROM users u
      JOIN user_roles ur ON ur.user_id = u.id
      JOIN roles r ON r.id = ur.role_id
@@ -82,13 +76,22 @@ router.get("/login-options", async (_request, response) => {
      ORDER BY is_admin DESC, u.display_name, u.username`
   );
 
+  const labelCounts = new Map<string, number>();
+  for (const row of rows) {
+    const baseLabel = row.is_admin ? "مدیر سیستم" : (row.display_name?.trim() || row.username);
+    labelCounts.set(baseLabel, (labelCounts.get(baseLabel) ?? 0) + 1);
+  }
+
   response.json({
-    options: rows.map((row) => ({
-      username: row.username,
-      label: row.is_admin
-        ? "مدیر سیستم"
-        : row.service_point_labels ?? "کارمند"
-    }))
+    options: rows.map((row) => {
+      const baseLabel = row.is_admin ? "مدیر سیستم" : (row.display_name?.trim() || row.username);
+      return {
+        username: row.username,
+        label: (labelCounts.get(baseLabel) ?? 0) > 1
+          ? `${baseLabel} · ${row.username}`
+          : baseLabel
+      };
+    })
   });
 });
 
