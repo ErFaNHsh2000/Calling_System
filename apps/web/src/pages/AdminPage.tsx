@@ -251,6 +251,21 @@ export default function AdminPage() {
     await mutate(() => request(`/api/display/slides/${slide.id}`, "DELETE"));
   }
 
+
+  async function deleteDepartment(department: Department) {
+    if (!window.confirm(`بخش «${department.name}» و تمام مراحل و محل‌های خدمت آن برای همیشه حذف شود؟ اگر سابقه نوبت داشته باشد، حذف انجام نمی‌شود.`)) return;
+    await mutate(() => request(`/api/admin/departments/${department.id}`, "DELETE"));
+  }
+
+  async function toggleStage(stage: Stage) {
+    await mutate(() => request(`/api/admin/departments/stages/${stage.id}`, "PATCH", { isActive: !stage.isActive }));
+  }
+
+  async function deleteStage(stage: Stage) {
+    if (!window.confirm(`مرحله «${stage.name}» و محل‌های خدمت وابسته به آن برای همیشه حذف شود؟ اگر سابقه نوبت داشته باشد، حذف انجام نمی‌شود.`)) return;
+    await mutate(() => request(`/api/admin/departments/stages/${stage.id}`, "DELETE"));
+  }
+
   async function toggleServicePoint(point: ServicePoint) {
     await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "PATCH", { isActive: !point.isActive }));
   }
@@ -507,12 +522,13 @@ export default function AdminPage() {
                     <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
                     <button type="button" onClick={() => void updateDepartment(department, { isActive: !department.isActive })} disabled={saving}>{department.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
                     <button type="button" onClick={() => void updateDepartment(department, { isPaused: !department.isPaused })} disabled={saving}>{department.isPaused ? "ادامه صدور نوبت" : "توقف صدور نوبت"}</button>
+                    <button type="button" className="admin-danger-button" onClick={() => void deleteDepartment(department)} disabled={saving}>حذف بخش</button>
                   </div>
                 </div>
                 <div className="admin-stage-list">
                   {department.stages.map((stage) => (
                     <div className="admin-stage-block" key={stage.id}>
-                      <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-code">{stage.code}</span></div>
+                      <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-code">{stage.code}</span><div className="admin-inline-actions"><span className={stage.isActive ? "admin-status active" : "admin-status inactive"}>{stage.isActive ? "فعال" : "غیرفعال"}</span><button type="button" onClick={() => void toggleStage(stage)} disabled={saving}>{stage.isActive ? "غیرفعال‌سازی مرحله" : "فعال‌سازی مرحله"}</button><button type="button" className="admin-danger-button" onClick={() => void deleteStage(stage)} disabled={saving}>حذف مرحله</button></div></div>
                       {stage.servicePoints.length ? stage.servicePoints.map((point) => (
                         <div className="admin-point-row" key={point.id}>
                           <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق" : point.pointType === "reception" ? "پذیرش" : "سایر"} · {point.code}</small>
