@@ -9,7 +9,7 @@ type OperatorState = {
   servicePoint: {
     id: number; name: string; pointType: "reception" | "room" | "other"; isPaused: boolean;
     department: { id: number; code: string; name: string };
-    stage: { id: number; code: string; name: string };
+    stage: { id: number; code: string; name: string; stageType: "reception" | "doctor" };
   };
   serviceDay: { id: number; status: string } | null;
   currentTicket: CurrentTicket | null;
@@ -208,7 +208,7 @@ export default function OperatorPage() {
   }
 
   const point = operatorState?.servicePoint;
-  const isDoctor = point?.department.code === "general-practice" && point.stage.code === "doctor";
+  const isDoctor = point?.stage.stageType === "doctor";
   const isReception = point?.pointType === "reception";
   const hasReferralDestination = Boolean(operatorState?.hasReferralDestination);
   const current = operatorState?.currentTicket;
