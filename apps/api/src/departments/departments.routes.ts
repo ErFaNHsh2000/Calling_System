@@ -277,6 +277,7 @@ router.delete("/stages/:stageId", async (request, response) => {
       [stageId]
     );
     for (const point of points) {
+      await connection.execute("DELETE FROM auth_sessions WHERE service_point_id = ?", [point.id]);
       await connection.execute("DELETE FROM user_service_points WHERE service_point_id = ?", [point.id]);
     }
     await connection.execute("DELETE FROM service_points WHERE stage_id = ?", [stageId]);
