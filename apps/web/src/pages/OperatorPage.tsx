@@ -19,14 +19,6 @@ type OperatorState = {
 
 const TOKEN_KEY = "calling-system-access-token";
 
-const LOGIN_OPTIONS = [
-  { label: "پذیرش آزمایشگاه", username: "lab.reception" },
-  { label: "پذیرش رادیولوژی", username: "radiology.reception" },
-  { label: "پذیرش دکتر عمومی", username: "general.reception" },
-  { label: "دکتر عمومی", username: "doctor.room1" },
-  { label: "ادمین", username: "clinicadmin" }
-];
-
 export default function OperatorPage() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
   const [username, setUsername] = useState("");
@@ -41,6 +33,40 @@ export default function OperatorPage() {
   const [notice, setNotice] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLoginOptions() {
+      setLoginOptionsLoading(true);
+      try {
+        const response = await fetch("/api/auth/login-options");
+        if (!response.ok) throw new Error("دریافت فهرست حساب‌های کاربری انجام نشد.");
+        const data = await response.json() as { options?: LoginOption[] };
+        if (cancelled) return;
+        const options = Array.isArray(data.options) ? data.options : [];
+        setLoginOptions(options);
+        setUsername((current) =>
+          options.some((option) => option.username === current)
+            ? current
+            : options[0]?.username ?? ""
+        );
+      } catch {
+        if (!cancelled) {
+          setLoginOptions([]);
+          setUsername("");
+          setError("دریافت فهرست حساب‌های کاربری ممکن نشد. اتصال سرور را بررسی کنید.");
+        }
+      } finally {
+        if (!cancelled) setLoginOptionsLoading(false);
+      }
+    }
+
+    void loadLoginOptions();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -209,32 +235,24 @@ export default function OperatorPage() {
           <p>برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
           <form onSubmit={submitLogin} className="operator-form">
             <label>نوع حساب کاربری
-              {loginOptions.length > 0 ? (
-                <select
-                  autoComplete="username"
-                  value={username}
-                  onChange={(event) => {
-                    setUsername(event.target.value);
-                    setServicePoints([]);
-                    setSelectedPointId("");
-                    setError("");
-                  }}
-                  required
-                >
-                  {loginOptions.map((option) => (
-                    <option key={option.username} value={option.username}>{option.label}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  placeholder={loginOptionsLoading ? "در حال دریافت حساب‌ها..." : "نام کاربری"}
-                  required
-                />
-              )}
+              <select
+                autoComplete="username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setServicePoints([]);
+                  setSelectedPointId("");
+                  setError("");
+                }}
+                disabled={loginOptionsLoading || loginOptions.length === 0}
+                required
+              >
+                {loginOptionsLoading && <option value="">در حال دریافت حساب‌ها...</option>}
+                {!loginOptionsLoading && loginOptions.length === 0 && <option value="">حساب کاربری فعالی یافت نشد</option>}
+                {loginOptions.map((option) => (
+                  <option key={option.username} value={option.username}>{option.label}</option>
+                ))}
+              </select>
             </label>
             <label>رمز عبور
               <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
