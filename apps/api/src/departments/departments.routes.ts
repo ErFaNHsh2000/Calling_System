@@ -5,6 +5,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { database } from "../db/pool.js";
 import { authenticate, requireRoles } from "../auth/auth.middleware.js";
 import { publishQueueUpdate } from "../realtime/queue-events.js";
+import { ensureDestinationAudio } from "../voice/voice-assets.js";
 
 interface DepartmentRow extends RowDataPacket {
   id: number; code: string; name: string; description: string | null;
@@ -455,6 +456,9 @@ router.post("/:departmentId/service-points", async (request, response) => {
       "INSERT INTO service_points (department_id, stage_id, code, name, point_type, display_order) VALUES (?, ?, ?, ?, ?, ?)",
       [departmentId, input.data.stageId, input.data.code ?? generatedCode("point"), input.data.name, stages[0]!.stage_type === 'doctor' ? 'room' : 'reception', input.data.displayOrder]
     );
+    void ensureDestinationAudio(insert.insertId, input.data.name).catch((error: unknown) => {
+      console.error("Could not generate service point voice asset:", error);
+    });
     await database.execute(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_created', 'service_point', ?, ?)",
       [request.auth!.id, insert.insertId, JSON.stringify({ departmentId, ...input.data })]
@@ -498,6 +502,11 @@ router.patch("/service-points/:servicePointId", async (request, response) => {
       input.data.displayOrder ?? null, servicePointId
     ]
   );
+  if (input.data.name !== undefined) {
+    void ensureDestinationAudio(servicePointId, input.data.name).catch((error: unknown) => {
+      console.error("Could not refresh service point voice asset:", error);
+    });
+  }
   await database.execute(
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_updated', 'service_point', ?, ?)",
     [request.auth!.id, servicePointId, JSON.stringify(input.data)]
