@@ -65,9 +65,11 @@ export default function OperatorPage() {
       setOperatorState(data as OperatorState);
       setError("");
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : "خطا در دریافت وضعیت صف";
+      const failure = reason as (Error & { status?: number }) | null;
+      const message = failure instanceof Error ? failure.message : "خطا در دریافت وضعیت صف";
       setError(message);
-      if (message.includes("نشست") || message.includes("توکن")) logout();
+      // فقط پاسخ قطعی 401 به معنی پایان نشست است؛ خطاهای دیگر نباید کاربر را خارج کنند.
+      if (failure?.status === 401) logout();
     }
   }, [request, token]);
 
@@ -245,6 +247,7 @@ export default function OperatorPage() {
             </div>
             <div className="operator-header-actions">
               <button
+                type="button"
                 className={operatorState?.servicePoint.isPaused ? "resume-button" : "pause-button"}
                 disabled={busy || !operatorState}
                 onClick={() => void runAction(
@@ -255,7 +258,7 @@ export default function OperatorPage() {
               >
                 {operatorState?.servicePoint.isPaused ? "بازکردن نوبت" : "بستن نوبت"}
               </button>
-              <button className="secondary-button" onClick={logout}>خروج از حساب</button>
+              <button type="button" className="secondary-button" onClick={logout}>خروج از حساب</button>
             </div>
           </section>
 
