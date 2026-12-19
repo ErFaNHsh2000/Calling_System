@@ -68,8 +68,9 @@ export default function OperatorPage() {
       const failure = reason as (Error & { status?: number }) | null;
       const message = failure instanceof Error ? failure.message : "خطا در دریافت وضعیت صف";
       setError(message);
-      // فقط پاسخ قطعی 401 به معنی پایان نشست است؛ خطاهای دیگر نباید کاربر را خارج کنند.
-      if (failure?.status === 401) logout();
+      // خطای دریافت وضعیت صف نباید نشست ورود را پاک کند.
+      // اعتبار نشست هنگام ورود به پنل از مسیر /api/auth/me بررسی می‌شود؛
+      // خطاهای موقت یا ناهم‌زمانی درخواست‌ها نباید کاربر را از پنل خارج کنند.
     }
   }, [request, token]);
 
