@@ -8,7 +8,7 @@ const voiceOptions = {
   voice: "fa-IR-FaridNeural",
   lang: "fa-IR",
   outputFormat: "audio-24khz-96kbitrate-mono-mp3",
-  rate: "+5%",
+  rate: "-8%",
   volume: "+100%",
   timeout: 30000
 } as const;
@@ -44,7 +44,7 @@ async function ensureAudio(relativePath: string, text: string): Promise<void> {
   const temporaryMetadataPath = `${metadataPath}.tmp`;
   const tts = new EdgeTTS(voiceOptions);
   await tts.ttsPromise(text, temporaryAudioPath);
-  await writeFile(temporaryMetadataPath, JSON.stringify({ text, voice: voiceOptions.voice }, null, 2), "utf8");
+  await writeFile(temporaryMetadataPath, JSON.stringify({ text, voice: voiceOptions.voice, rate: voiceOptions.rate }, null, 2), "utf8");
   await rename(temporaryAudioPath, audioPath);
   await rename(temporaryMetadataPath, metadataPath);
 }
