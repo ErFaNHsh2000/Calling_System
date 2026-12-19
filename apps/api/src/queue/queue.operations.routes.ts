@@ -29,8 +29,8 @@ interface PointWorkflowRow extends RowDataPacket {
   id: number;
   department_id: number;
   stage_id: number;
-  department_code: string;
-  stage_code: string;
+  point_type: "reception" | "room";
+  stage_type: "reception" | "doctor";
   is_paused: number;
 }
 
@@ -167,11 +167,11 @@ async function nextStageNumber(
 
 function roleCanOperatePoint(
   roles: string[],
-  departmentCode: string,
-  stageCode: string
+  stageType: "reception" | "doctor",
+  pointType: "reception" | "room"
 ): boolean {
-  if (departmentCode === "general-practice" && stageCode === "doctor") {
-    return roles.includes("doctor");
+  if (stageType === "doctor" || pointType === "room") {
+    return roles.includes("doctor") || roles.includes("staff");
   }
   return roles.includes("staff");
 }
@@ -353,7 +353,7 @@ router.post(
 
       const [points] = await connection.execute<PointWorkflowRow[]>(
         `SELECT sp.id, sp.department_id, sp.stage_id,
-                 d.code AS department_code, ss.code AS stage_code
+                 sp.point_type, ss.stage_type
          FROM service_points sp
          JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
          JOIN service_stages ss ON ss.id = sp.stage_id AND ss.is_active = 1
@@ -371,7 +371,7 @@ router.post(
         return;
       }
 
-      if (!roleCanOperatePoint(request.auth!.roles, point.department_code, point.stage_code)) {
+      if (!roleCanOperatePoint(request.auth!.roles, point.stage_type, point.point_type)) {
         await connection.rollback();
         response.status(403).json({
           error: "ROLE_NOT_ALLOWED_FOR_SERVICE_POINT",
@@ -501,7 +501,7 @@ router.post(
       );
       const point = points[0];
       if (!point || !roleCanOperatePoint(
-        request.auth!.roles, point.department_code, point.stage_code
+        request.auth!.roles, point.stage_type, point.point_type
       )) {
         await connection.rollback();
         response.status(403).json({
