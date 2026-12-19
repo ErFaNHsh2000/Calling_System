@@ -13,7 +13,7 @@ const voiceOptions = {
   timeout: 30000
 } as const;
 
-function toPersianDigits(value: number): string {
+function toPersianDigits(value: string | number): string {
   return String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!);
 }
 
@@ -49,31 +49,23 @@ async function ensureAudio(relativePath: string, text: string): Promise<void> {
   await rename(temporaryMetadataPath, metadataPath);
 }
 
-export async function ensureAnnouncementAssets(servicePointId: number, servicePointName: string, ticketNumber: number) {
+export async function ensureAnnouncementAudio(
+  servicePointId: number,
+  servicePointName: string,
+  ticketNumber: number
+): Promise<string> {
   if (!Number.isSafeInteger(servicePointId) || servicePointId <= 0) throw new Error("Invalid service point id.");
   if (!Number.isSafeInteger(ticketNumber) || ticketNumber < 0 || ticketNumber > 99999) {
     throw new Error("Ticket number must be between 0 and 99999.");
   }
 
-  const numberFile = `numbers/${ticketNumber}.mp3`;
-  const destinationFile = `destinations/${servicePointId}.mp3`;
-  await Promise.all([
-    ensureAudio("phrases/number.mp3", "شماره"),
-    ensureAudio("phrases/to.mp3", "به"),
-    ensureAudio(numberFile, toPersianDigits(ticketNumber)),
-    ensureAudio(destinationFile, servicePointName.trim())
-  ]);
-
-  return {
-    parts: [
-      "/uploads/voice/phrases/number.mp3",
-      `/uploads/voice/${numberFile}`,
-      "/uploads/voice/phrases/to.mp3",
-      `/uploads/voice/${destinationFile}`
-    ]
-  };
+  const announcement = `شماره ${toPersianDigits(ticketNumber)}، به ${toPersianDigits(servicePointName.trim())}`;
+  const relativePath = `announcements/${servicePointId}-${ticketNumber}.mp3`;
+  await ensureAudio(relativePath, announcement);
+  return `/uploads/voice/${relativePath}`;
 }
 
 export async function ensureDestinationAudio(servicePointId: number, servicePointName: string): Promise<void> {
-  await ensureAudio(`destinations/${servicePointId}.mp3`, servicePointName.trim());
+  // Keep the destination's latest wording ready; the complete announcement is generated on demand.
+  await ensureAudio(`destinations/${servicePointId}.mp3`, toPersianDigits(servicePointName.trim()));
 }
