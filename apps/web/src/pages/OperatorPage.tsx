@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import AdminPage from "./AdminPage";
 
 type ServicePoint = { id: number; code: string; name: string; departmentName: string; pointType: string };
+type LoginOption = { username: string; label: string };
 type CurrentTicket = { id: number; ticketNumber: number; stageTicketNumber: number; status: string };
 type OperatorState = {
   servicePoint: {
@@ -28,7 +29,9 @@ const LOGIN_OPTIONS = [
 
 export default function OperatorPage() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
-  const [username, setUsername] = useState(LOGIN_OPTIONS[0]!.username);
+  const [username, setUsername] = useState("");
+  const [loginOptions, setLoginOptions] = useState<LoginOption[]>([]);
+  const [loginOptionsLoading, setLoginOptionsLoading] = useState(true);
   const [password, setPassword] = useState("");
   const [servicePoints, setServicePoints] = useState<ServicePoint[]>([]);
   const [selectedPointId, setSelectedPointId] = useState("");
@@ -206,21 +209,32 @@ export default function OperatorPage() {
           <p>برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
           <form onSubmit={submitLogin} className="operator-form">
             <label>نوع حساب کاربری
-              <select
-                autoComplete="username"
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setServicePoints([]);
-                  setSelectedPointId("");
-                  setError("");
-                }}
-                required
-              >
-                {LOGIN_OPTIONS.map((option) => (
-                  <option key={option.username} value={option.username}>{option.label}</option>
-                ))}
-              </select>
+              {loginOptions.length > 0 ? (
+                <select
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => {
+                    setUsername(event.target.value);
+                    setServicePoints([]);
+                    setSelectedPointId("");
+                    setError("");
+                  }}
+                  required
+                >
+                  {loginOptions.map((option) => (
+                    <option key={option.username} value={option.username}>{option.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder={loginOptionsLoading ? "در حال دریافت حساب‌ها..." : "نام کاربری"}
+                  required
+                />
+              )}
             </label>
             <label>رمز عبور
               <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
