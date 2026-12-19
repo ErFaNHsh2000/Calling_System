@@ -2,7 +2,7 @@
 ALTER TABLE service_stages
   ADD COLUMN stage_type ENUM('reception', 'doctor') NOT NULL DEFAULT 'reception' AFTER name;
 
--- Preserve the existing General Practice doctor stage and any existing room-based later stage.
+-- Existing workflows use the first stage for reception and the second stage for doctor service.
 UPDATE service_stages ss
 LEFT JOIN (
   SELECT stage_id, COUNT(*) AS room_count
@@ -11,7 +11,7 @@ LEFT JOIN (
   GROUP BY stage_id
 ) rooms ON rooms.stage_id = ss.id
 SET ss.stage_type = CASE
-  WHEN ss.code = 'doctor' OR (ss.stage_order > 1 AND COALESCE(rooms.room_count, 0) > 0)
+  WHEN ss.code = 'doctor' OR ss.stage_order > 1
     THEN 'doctor'
   ELSE 'reception'
 END;
