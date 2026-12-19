@@ -36,7 +36,7 @@ interface ServicePointRow extends RowDataPacket {
 const router = Router();
 router.use(authenticate, requireRoles("admin"));
 
-const usernameSchema = z.string().trim().min(3).max(100).regex(/^[\\p{L}\\p{N} ._-]+$/u, { message: "نام کاربری فقط می‌تواند شامل حروف فارسی یا انگلیسی، عدد، فاصله، نقطه، خط تیره و زیرخط باشد." });
+const usernameSchema = z.string().trim().min(3).max(100).regex(/^[\p{L}\p{N} ._-]+$/u, { message: "نام کاربری فقط می‌تواند شامل حروف فارسی یا انگلیسی، عدد، فاصله، نقطه، خط تیره و زیرخط باشد." });
 const displayNameSchema = z.string().trim().min(1).max(150);
 const passwordSchema = z.string().min(5).max(200);
 const servicePointIdsSchema = z.array(z.number().int().positive()).max(50).refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate service point IDs are not allowed." });
@@ -400,7 +400,7 @@ router.patch("/:userId", async (request, response) => {
     if (input.data.username !== undefined || input.data.displayName !== undefined) {
       await connection.execute(
         "UPDATE users SET username = COALESCE(?, username), display_name = COALESCE(?, display_name) WHERE id = ?",
-        [input.data.username ?? null, input.data.displayName ?? null, userId]
+        [input.data.username ?? null, input.data.displayName ?? input.data.username ?? null, userId]
       );
     }
 
