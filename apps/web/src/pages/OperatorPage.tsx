@@ -13,6 +13,7 @@ type OperatorState = {
   };
   serviceDay: { id: number; status: string } | null;
   currentTicket: CurrentTicket | null;
+  hasReferralDestination: boolean;
   waitingCount: number;
   nextTickets: { id: number; ticketNumber: number; stageTicketNumber: number }[];
 };
@@ -207,9 +208,9 @@ export default function OperatorPage() {
   }
 
   const point = operatorState?.servicePoint;
-  const isRegistration = point?.department.code === "general-practice" && point.stage.code === "registration";
   const isDoctor = point?.department.code === "general-practice" && point.stage.code === "doctor";
   const isReception = point?.pointType === "reception";
+  const hasReferralDestination = Boolean(operatorState?.hasReferralDestination);
   const current = operatorState?.currentTicket;
 
   if (token && !authChecked) {
@@ -319,13 +320,13 @@ export default function OperatorPage() {
                         <span className="current-subtitle">شماره نوبت اصلی: {current.ticketNumber.toLocaleString("fa-IR")}</span>
                         <div className="operator-actions">
                           <button className="secondary-button" disabled={busy} onClick={() => void runAction("/api/queue/repeat-current", "POST", undefined, "فراخوانی تکرار شد.")}>تکرار فراخوانی</button>
-                          {isRegistration && (
+                          {isReception && hasReferralDestination && (
                             <>
                               <button disabled={busy} onClick={() => void runAction(`/api/queue/tickets/${current.id}/stage-outcome`, "POST", { outcome: "refer" })}>ارجاع به پزشک</button>
                               <button className="danger-button" disabled={busy} onClick={() => void runAction(`/api/queue/tickets/${current.id}/stage-outcome`, "POST", { outcome: "no_show" })}>عدم مراجعه</button>
                             </>
                           )}
-                          {(isDoctor || (isReception && !isRegistration)) && (
+                          {(isDoctor || (isReception && !hasReferralDestination)) && (
                             <button disabled={busy} onClick={() => void runAction(`/api/queue/tickets/${current.id}/stage-outcome`, "POST", { outcome: "served" })}>{isDoctor ? "ویزیت انجام شد" : "انجام پذیرش"}</button>
                           )}
                           {isDoctor && (
