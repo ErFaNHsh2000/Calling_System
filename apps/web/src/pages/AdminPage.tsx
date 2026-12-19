@@ -566,7 +566,7 @@ export default function AdminPage() {
                       <div className="admin-stage-heading"><strong>{stage.stageOrder.toLocaleString("fa-IR")}. {stage.name}</strong><span className="admin-status active">{stage.stageType === "doctor" ? "اتاق پزشک" : "پذیرش"}</span><span className="admin-code">{stage.code}</span><div className="admin-inline-actions"><span className={stage.isActive ? "admin-status active" : "admin-status inactive"}>{stage.isActive ? "فعال" : "غیرفعال"}</span><button type="button" onClick={() => void toggleStage(stage)} disabled={saving}>{stage.isActive ? "غیرفعال‌سازی مرحله" : "فعال‌سازی مرحله"}</button><button type="button" className="admin-danger-button" onClick={() => void deleteStage(stage)} disabled={saving}>حذف مرحله</button></div></div>
                       {stage.servicePoints.length ? stage.servicePoints.map((point) => (
                         <div className="admin-point-row" key={point.id}>
-                          <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق" : point.pointType === "reception" ? "پذیرش" : "سایر"} · {point.code}</small>
+                          <span>{point.name}</span><small>{point.pointType === "room" ? "اتاق پزشک" : "پذیرش"} · {point.code}</small>
                           <span className={point.isActive ? "admin-status active" : "admin-status inactive"}>{point.isActive ? "فعال" : "غیرفعال"}</span>
                           <button type="button" onClick={() => void toggleServicePoint(point)} disabled={saving}>{point.isActive ? "غیرفعال‌کردن" : "فعال‌کردن"}</button>
                         </div>
