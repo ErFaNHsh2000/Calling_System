@@ -303,6 +303,58 @@ router.post("/", async (request, response) => {
   }
 });
 
+router.delete("/:userId", async (request, response) => {
+  const userId = parseUserId(request.params.userId ?? "");
+  if (!userId) {
+    response.status(400).json({ error: "INVALID_USER_ID", message: "شناسه کاربر معتبر نیست." });
+    return;
+  }
+  if (userId === request.auth!.id) {
+    response.status(409).json({ error: "CANNOT_DELETE_SELF", message: "امکان حذف حسابی که با آن وارد شده‌اید وجود ندارد." });
+    return;
+  }
+
+  const connection = await database.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [users] = await connection.execute<UserRow[]>(
+      "SELECT id, username, display_name, is_active, created_at, updated_at, last_login_at FROM users WHERE id = ? FOR UPDATE",
+      [userId]
+    );
+    if (!users[0]) {
+      await connection.rollback();
+      response.status(404).json({ error: "USER_NOT_FOUND", message: "کاربر پیدا نشد." });
+      return;
+    }
+
+    await assertAdminWillRemain(connection, userId, null, Boolean(users[0].is_active), false);
+
+    // Keep operational and audit history, but detach it from the permanently deleted account.
+    await connection.execute("UPDATE ticket_events SET actor_user_id = NULL WHERE actor_user_id = ?", [userId]);
+    await connection.execute("UPDATE audit_logs SET actor_user_id = NULL WHERE actor_user_id = ?", [userId]);
+    await connection.execute("DELETE FROM auth_sessions WHERE user_id = ?", [userId]);
+    await connection.execute("DELETE FROM user_service_points WHERE user_id = ?", [userId]);
+    await connection.execute("DELETE FROM user_roles WHERE user_id = ?", [userId]);
+    await connection.execute("DELETE FROM users WHERE id = ?", [userId]);
+    await connection.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'user_deleted', 'user', ?, ?)",
+      [request.auth!.id, userId, JSON.stringify({ username: users[0].username })]
+    );
+
+    await connection.commit();
+    response.json({ message: "حساب کاربر به‌طور کامل حذف شد." });
+  } catch (error) {
+    await connection.rollback();
+    if (error instanceof Error && error.name === "LAST_ADMIN") {
+      response.status(409).json({ error: "LAST_ACTIVE_ADMIN", message: "امکان حذف آخرین مدیر سیستم فعال وجود ندارد." });
+      return;
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
 router.patch("/:userId", async (request, response) => {
   const userId = parseUserId(request.params.userId ?? "");
   if (!userId) {
