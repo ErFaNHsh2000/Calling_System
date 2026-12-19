@@ -7,7 +7,7 @@ type LoginOption = { username: string; label: string };
 type CurrentTicket = { id: number; ticketNumber: number; stageTicketNumber: number; status: string };
 type OperatorState = {
   servicePoint: {
-    id: number; name: string; pointType: "reception" | "room" | "other"; isPaused: boolean;
+    id: number; name: string; pointType: "reception" | "room"; isPaused: boolean;
     department: { id: number; code: string; name: string };
     stage: { id: number; code: string; name: string; stageType: "reception" | "doctor" };
   };
