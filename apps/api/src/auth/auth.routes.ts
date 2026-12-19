@@ -57,7 +57,11 @@ router.get("/login-options", async (_request, response) => {
     `SELECT u.username, u.display_name,
             MAX(CASE WHEN r.code = 'admin' THEN 1 ELSE 0 END) AS is_admin,
             GROUP_CONCAT(
-              DISTINCT CONCAT(d.name, ' · ', ss.name, ' · ', sp.name)
+              DISTINCT CASE
+                WHEN sp.point_type = 'reception' THEN CONCAT('پذیرش ', d.name)
+                WHEN sp.point_type = 'room' THEN CONCAT('پزشک ', d.name)
+                ELSE CONCAT(d.name, ' · ', ss.name)
+              END
               ORDER BY d.display_order, sp.display_order
               SEPARATOR '، '
             ) AS service_point_labels,
@@ -82,8 +86,8 @@ router.get("/login-options", async (_request, response) => {
     options: rows.map((row) => ({
       username: row.username,
       label: row.is_admin
-        ? `${row.display_name} · مدیر سیستم`
-        : `${row.display_name} · ${row.service_point_labels ?? "کارمند"}`
+        ? "مدیر سیستم"
+        : row.service_point_labels ?? "کارمند"
     }))
   });
 });
