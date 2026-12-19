@@ -17,6 +17,15 @@ interface UserRow extends RowDataPacket {
   is_active: number;
 }
 
+
+interface LoginOptionRow extends RowDataPacket {
+  username: string;
+  display_name: string;
+  is_admin: number;
+  service_point_labels: string | null;
+  service_point_count: number;
+}
+
 interface AssignedPointRow extends RowDataPacket {
   id: number;
   code: string;
@@ -41,6 +50,43 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
   servicePointId: z.number().int().positive().optional()
 }).strict();
+
+
+router.get("/login-options", async (_request, response) => {
+  const [rows] = await database.execute<LoginOptionRow[]>(
+    `SELECT u.username, u.display_name,
+            MAX(CASE WHEN r.code = 'admin' THEN 1 ELSE 0 END) AS is_admin,
+            GROUP_CONCAT(
+              DISTINCT CONCAT(d.name, ' · ', ss.name, ' · ', sp.name)
+              ORDER BY d.display_order, sp.display_order
+              SEPARATOR '، '
+            ) AS service_point_labels,
+            COUNT(DISTINCT sp.id) AS service_point_count
+     FROM users u
+     JOIN user_roles ur ON ur.user_id = u.id
+     JOIN roles r ON r.id = ur.role_id
+     LEFT JOIN user_service_points usp ON usp.user_id = u.id
+     LEFT JOIN service_points sp
+       ON sp.id = usp.service_point_id AND sp.is_active = 1
+     LEFT JOIN departments d
+       ON d.id = sp.department_id AND d.is_active = 1
+     LEFT JOIN service_stages ss
+       ON ss.id = sp.stage_id AND ss.is_active = 1
+     WHERE u.is_active = 1
+     GROUP BY u.id, u.username, u.display_name
+     HAVING is_admin = 1 OR service_point_count > 0
+     ORDER BY is_admin DESC, u.display_name, u.username`
+  );
+
+  response.json({
+    options: rows.map((row) => ({
+      username: row.username,
+      label: row.is_admin
+        ? `${row.display_name} · مدیر سیستم`
+        : `${row.display_name} · ${row.service_point_labels ?? "کارمند"}`
+    }))
+  });
+});
 
 router.post("/login", loginLimiter, async (request, response) => {
   const input = loginSchema.safeParse(request.body);
