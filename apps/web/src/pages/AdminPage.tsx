@@ -342,7 +342,6 @@ export default function AdminPage() {
     }
     const payload = {
       username: userDraft.username.trim(),
-      displayName: userDraft.displayName.trim(),
       roleCode: userDraft.roleCode,
       servicePointIds: userDraft.roleCode === "admin" ? [] : userDraft.servicePointIds
     };
@@ -652,7 +651,6 @@ export default function AdminPage() {
                 <h3>{editingUserId ? "ویرایش حساب کاربری" : "ایجاد حساب کاربری"}</h3>
                 <div className="admin-form-grid">
                   <label>نام کاربری<input required minLength={3} value={userDraft.username} onChange={(e) => setUserDraft({ ...userDraft, username: e.target.value })} placeholder="مثلاً reception1" /></label>
-                  <label>نام و نام خانوادگی<input required value={userDraft.displayName} onChange={(e) => setUserDraft({ ...userDraft, displayName: e.target.value })} /></label>
                   {!editingUserId && <label>رمز عبور اولیه<input required minLength={5} type="password" value={userDraft.password} onChange={(e) => setUserDraft({ ...userDraft, password: e.target.value })} /></label>}
                   <label>نقش کاربر<select value={userDraft.roleCode} onChange={(e) => setUserDraft({ ...userDraft, roleCode: e.target.value, servicePointIds: e.target.value === "admin" ? [] : userDraft.servicePointIds })}>{roleOptions.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label>
                 </div>
@@ -682,7 +680,7 @@ export default function AdminPage() {
               {users.map((user) => (
                 <article className="admin-user-card" key={user.id}>
                   <div className="admin-user-main">
-                    <div><strong>{user.displayName}</strong><small dir="ltr">@{user.username}</small></div>
+                    <div><strong>{user.displayName || user.username}</strong><small dir="ltr">@{user.username}</small></div>
                     <span className={user.isActive ? "admin-status active" : "admin-status inactive"}>{user.isActive ? "فعال" : "غیرفعال"}</span>
                     <span className="admin-user-role">{roleOptions.find((role) => role.code === user.roles[0])?.name ?? user.roles[0] ?? "بدون نقش"}</span>
                   </div>
