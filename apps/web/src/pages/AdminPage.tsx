@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 const TOKEN_KEY = "calling-system-access-token";
 
-type ServicePoint = { id: number; code: string; name: string; pointType: "reception" | "room" | "other"; isActive: boolean; displayOrder: number };
+type ServicePoint = { id: number; code: string; name: string; pointType: "reception" | "room"; isActive: boolean; displayOrder: number };
 type Stage = { id: number; code: string; name: string; stageType: "reception" | "doctor"; stageOrder: number; isActive: boolean; displayGroupId: number | null; servicePoints: ServicePoint[] };
 type DisplayGroup = { id: number; code: string; name: string; displayOrder: number; isActive: boolean };
 type DisplaySlide = { id: number; imageUrl: string; title: string | null; displayOrder: number; durationSeconds: number; isActive: boolean };
