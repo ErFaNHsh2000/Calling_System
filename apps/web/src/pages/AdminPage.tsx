@@ -7,7 +7,7 @@ type Stage = { id: number; code: string; name: string; stageType: "reception" | 
 type DisplayGroup = { id: number; code: string; name: string; displayOrder: number; isActive: boolean };
 type DisplaySlide = { id: number; imageUrl: string; title: string | null; displayOrder: number; durationSeconds: number; isActive: boolean };
 type Department = {
-  id: number; code: string; name: string; description: string | null;
+  id: number; code: string; name: string;
   isActive: boolean; isPaused: boolean; displayOrder: number; stages: Stage[];
 };
 type RoleOption = { id: number; code: string; name: string };
@@ -51,11 +51,12 @@ export default function AdminPage() {
   const [passwordDraft, setPasswordDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [showCreateDepartment, setShowCreateDepartment] = useState(false);
-  const [newDepartment, setNewDepartment] = useState({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
+  const [newDepartment, setNewDepartment] = useState({ name: "", stageName: "پذیرش", displayOrder: "0" });
   const [stageDrafts, setStageDrafts] = useState<Record<number, { name: string; stageType: "reception" | "doctor" }>>({});
   const [pointDrafts, setPointDrafts] = useState<Record<number, { stageId: string; name: string }>>({});
   const [saving, setSaving] = useState(false);
-  const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, { name: string; description: string }>>({});
+  const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, string>>({});
+  const [expandedDepartmentId, setExpandedDepartmentId] = useState<number | null>(null);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -142,26 +143,25 @@ export default function AdminPage() {
     await mutate(async () => {
       await request("/api/admin/departments", "POST", {
         name: newDepartment.name.trim(),
-        description: newDepartment.description.trim() || null,
         displayOrder: Number(newDepartment.displayOrder) || 0,
         stages: [{ name: newDepartment.stageName.trim(), stageType: "reception", stageOrder: 1 }]
       });
-      setNewDepartment({ name: "", description: "", stageName: "پذیرش", displayOrder: "0" });
+      setNewDepartment({ name: "", stageName: "پذیرش", displayOrder: "0" });
       setShowCreateDepartment(false);
     });
   }
 
-  async function updateDepartment(department: Department, changes: Partial<Pick<Department, "name" | "description" | "isActive" | "isPaused">>) {
+  async function updateDepartment(department: Department, changes: Partial<Pick<Department, "name" | "isActive" | "isPaused">>) {
     await mutate(() => request(`/api/admin/departments/${department.id}`, "PATCH", changes));
   }
 
   async function saveDepartmentDetails(department: Department) {
-    const draft = departmentDrafts[department.id];
-    if (!draft?.name.trim()) {
+    const draft = departmentDrafts[department.id] ?? department.name;
+    if (!draft.trim()) {
       setError("نام بخش نمی‌تواند خالی باشد.");
       return;
     }
-    await updateDepartment(department, { name: draft.name.trim(), description: draft.description.trim() || null });
+    await updateDepartment(department, { name: draft.trim() });
   }
 
   async function addStage(department: Department) {
@@ -511,55 +511,30 @@ export default function AdminPage() {
               <div className="admin-section-title"><div><h2>وضعیت بخش‌ها</h2><p>آخرین وضعیت بخش‌های تعریف‌شده</p></div><button type="button" onClick={() => setActiveSection("departments")}>مدیریت بخش‌ها</button></div>
               {departments.length === 0 ? <p className="admin-empty">{loaded ? "هنوز بخشی ثبت نشده است." : "در حال دریافت اطلاعات..."}</p> : (
                 <div className="admin-department-list">
-                  {departments.map((department) => (
-                    <div className="admin-department-row" key={department.id}>
-                      <span className="admin-department-dot" />
-                      <strong>{department.name}</strong>
-                      <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
-                      {department.isPaused && <span className="admin-status paused">صدور نوبت متوقف</span>}
-                      <small>{department.stages.reduce((total, stage) => total + stage.servicePoints.length, 0).toLocaleString("fa-IR")} محل خدمت</small>
+                  {departments.map((department) => {
+              const expanded = expandedDepartmentId === department.id;
+              const departmentNameDraft = departmentDrafts[department.id] ?? department.name;
+              return (
+              <article className={`admin-management-card ${expanded ? "is-expanded" : ""}`} key={department.id}>
+                <button type="button" className="admin-department-summary" aria-expanded={expanded} onClick={() => setExpandedDepartmentId(expanded ? null : department.id)}>
+                  <span className="admin-code">{department.code}</span>
+                  <strong>{department.name}</strong>
+                  <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
+                  {department.isPaused && <span className="admin-status paused">توقف صدور نوبت</span>}
+                  <span className="admin-department-chevron">{expanded ? "−" : "+"}</span>
+                </button>
+                {expanded && <div className="admin-department-details">
+                  <div className="admin-management-card-head">
+                    <div className="admin-department-edit">
+                      <label>نام بخش<input aria-label="نام بخش" value={departmentNameDraft} onChange={(e) => setDepartmentDrafts((v) => ({ ...v, [department.id]: e.target.value }))} /></label>
+                      <button type="button" onClick={() => void saveDepartmentDetails(department)} disabled={saving || departmentNameDraft.trim() === department.name}>ذخیره نام</button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        ) : activeSection === "departments" ? (
-          <div className="admin-management-page">
-            <div className="admin-section-title">
-              <div><h2>بخش‌های درمانگاه</h2><p>تعریف بخش، مراحل خدمت و وضعیت صدور نوبت</p></div>
-              <button type="button" onClick={() => setShowCreateDepartment((value) => !value)}>{showCreateDepartment ? "بستن فرم" : "افزودن بخش جدید"}</button>
-            </div>
-            {error && <div className="admin-error" role="alert">{error}</div>}
-            {showCreateDepartment && (
-              <form className="admin-form-card" onSubmit={createDepartment}>
-                <h3>تعریف بخش جدید</h3>
-                <div className="admin-form-grid">
-                  <label>نام بخش<input required value={newDepartment.name} onChange={(e) => setNewDepartment({ ...newDepartment, name: e.target.value })} placeholder="مثلاً قلب و عروق" /></label>
-                  <label className="wide">توضیحات (اختیاری)<input value={newDepartment.description} onChange={(e) => setNewDepartment({ ...newDepartment, description: e.target.value })} /></label>
-                  <label>عنوان مرحله اول<input required value={newDepartment.stageName} onChange={(e) => setNewDepartment({ ...newDepartment, stageName: e.target.value })} /></label>
-                  <label>ترتیب نمایش<input type="number" min="0" value={newDepartment.displayOrder} onChange={(e) => setNewDepartment({ ...newDepartment, displayOrder: e.target.value })} /></label>
-                </div>
-                <p className="admin-form-note">پس از ساخت بخش، می‌توانید مراحل بعدی و محل‌های خدمت را جداگانه اضافه کنید.</p>
-                <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "در حال ذخیره..." : "ایجاد بخش"}</button>
-              </form>
-            )}
-            {departments.map((department) => (
-              <article className="admin-management-card" key={department.id}>
-                <div className="admin-management-card-head">
-                  <div className="admin-department-edit">
-                    <span className="admin-code">{department.code}</span>
-                    <input aria-label="نام بخش" value={departmentDrafts[department.id]?.name ?? department.name} onChange={(e) => setDepartmentDrafts((v) => ({ ...v, [department.id]: { name: e.target.value, description: v[department.id]?.description ?? department.description ?? "" } }))} />
-                    <input aria-label="توضیحات بخش" value={departmentDrafts[department.id]?.description ?? department.description ?? ""} onChange={(e) => setDepartmentDrafts((v) => ({ ...v, [department.id]: { name: v[department.id]?.name ?? department.name, description: e.target.value } }))} placeholder="توضیحات اختیاری" />
-                    <button type="button" onClick={() => void saveDepartmentDetails(department)} disabled={saving}>ذخیره مشخصات</button>
+                    <div className="admin-inline-actions">
+                      <button type="button" onClick={() => void updateDepartment(department, { isActive: !department.isActive })} disabled={saving}>{department.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
+                      <button type="button" onClick={() => void updateDepartment(department, { isPaused: !department.isPaused })} disabled={saving}>{department.isPaused ? "ادامه صدور نوبت" : "توقف صدور نوبت"}</button>
+                      <button type="button" className="admin-danger-button" onClick={() => void deleteDepartment(department)} disabled={saving}>حذف بخش</button>
+                    </div>
                   </div>
-                  <div className="admin-inline-actions">
-                    <span className={department.isActive ? "admin-status active" : "admin-status inactive"}>{department.isActive ? "فعال" : "غیرفعال"}</span>
-                    <button type="button" onClick={() => void updateDepartment(department, { isActive: !department.isActive })} disabled={saving}>{department.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
-                    <button type="button" onClick={() => void updateDepartment(department, { isPaused: !department.isPaused })} disabled={saving}>{department.isPaused ? "ادامه صدور نوبت" : "توقف صدور نوبت"}</button>
-                    <button type="button" className="admin-danger-button" onClick={() => void deleteDepartment(department)} disabled={saving}>حذف بخش</button>
-                  </div>
-                </div>
                 <div className="admin-stage-list">
                   {department.stages.map((stage) => (
                     <div className="admin-stage-block" key={stage.id}>
@@ -596,8 +571,11 @@ export default function AdminPage() {
                     <button type="submit" disabled={saving || !department.isActive || department.stages.length === 0}>افزودن محل خدمت</button>
                   </form>
                 </div>
+
+                </div>}
               </article>
-            ))}
+              );
+            })}
             {!departments.length && loaded && <p className="admin-empty">هنوز بخشی ثبت نشده است.</p>}
           </div>
         ) : activeSection === "display" ? (
