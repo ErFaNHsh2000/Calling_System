@@ -29,6 +29,7 @@ interface ServicePointStateRow extends RowDataPacket {
   stage_code: string;
   stage_name: string;
   is_paused: number;
+  has_referral_destination: number;
 }
 
 interface DisplaySettingsRow extends RowDataPacket {
@@ -90,7 +91,19 @@ router.get(
       `SELECT sp.id AS service_point_id, sp.name AS service_point_name, sp.point_type, d.is_paused,
               d.id AS department_id, d.code AS department_code,
               d.name AS department_name,
-              ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name
+              ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name,
+              EXISTS (
+                SELECT 1
+                FROM service_stages next_stage
+                JOIN service_points next_point
+                  ON next_point.department_id = next_stage.department_id
+                 AND next_point.stage_id = next_stage.id
+                 AND next_point.is_active = 1
+                 AND next_point.point_type = 'room'
+                WHERE next_stage.department_id = d.id
+                  AND next_stage.is_active = 1
+                  AND next_stage.stage_order > ss.stage_order
+              ) AS has_referral_destination
        FROM service_points sp
        JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
        JOIN service_stages ss ON ss.id = sp.stage_id AND ss.is_active = 1
@@ -117,6 +130,7 @@ router.get(
           department: { id: point.department_id, code: point.department_code, name: point.department_name },
           stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
         },
+        hasReferralDestination: Boolean(point.has_referral_destination),
         serviceDay: serviceDay ? { id: serviceDay.id, status: serviceDay.status } : null,
         currentTicket: null,
         waitingCount: 0,
@@ -160,6 +174,7 @@ router.get(
         department: { id: point.department_id, code: point.department_code, name: point.department_name },
         stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
       },
+      hasReferralDestination: Boolean(point.has_referral_destination),
       serviceDay: { id: serviceDay.id, status: serviceDay.status },
       currentTicket: current ? {
         id: current.id,
