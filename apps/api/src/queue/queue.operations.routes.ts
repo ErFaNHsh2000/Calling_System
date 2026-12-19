@@ -349,8 +349,8 @@ router.post(
       await connection.beginTransaction();
 
       const [points] = await connection.execute<PointWorkflowRow[]>(
-        `SELECT sp.id, sp.department_id, sp.stage_id,
-                d.code AS department_code, ss.code AS stage_code
+        `SELECT sp.id, sp.department_id, sp.stage_id, sp.is_paused,
+                 d.code AS department_code, ss.code AS stage_code
          FROM service_points sp
          JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
          JOIN service_stages ss ON ss.id = sp.stage_id AND ss.is_active = 1
