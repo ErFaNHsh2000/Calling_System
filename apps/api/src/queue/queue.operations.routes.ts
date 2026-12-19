@@ -64,7 +64,10 @@ router.patch(
       return;
     }
     const [result] = await database.execute<ResultSetHeader>(
-      "UPDATE service_points SET is_paused = ? WHERE id = ? AND is_active = 1",
+      `UPDATE departments d
+       JOIN service_points sp ON sp.department_id = d.id
+       SET d.is_paused = ?
+       WHERE sp.id = ? AND sp.is_active = 1 AND d.is_active = 1`,
       [input.data.isPaused ? 1 : 0, servicePointId]
     );
     if (!result.affectedRows) {
@@ -74,7 +77,7 @@ router.patch(
     publishQueueUpdate(input.data.isPaused ? "service-point:paused" : "service-point:resumed");
     response.json({
       isPaused: input.data.isPaused,
-      message: input.data.isPaused ? "فراخوانی این محل خدمت موقتاً بسته شد." : "فراخوانی این محل خدمت دوباره فعال شد."
+      message: input.data.isPaused ? "صدور نوبت این بخش در دستگاه نوبت‌گیری متوقف شد." : "صدور نوبت این بخش در دستگاه نوبت‌گیری دوباره فعال شد."
     });
   }
 );
@@ -179,7 +182,7 @@ router.get("/public/departments", async (_request, response) => {
   const [rows] = await database.execute<DepartmentRow[]>(
     `SELECT d.id, d.code, d.name, d.is_active, d.is_paused
      FROM departments d
-     WHERE d.is_active = 1 AND d.is_paused = 0
+     WHERE d.is_active = 1
        AND EXISTS (
          SELECT 1
          FROM service_stages ss
@@ -190,7 +193,7 @@ router.get("/public/departments", async (_request, response) => {
      ORDER BY d.display_order, d.id`
   );
   response.json({
-    departments: rows.map((row) => ({ id: row.id, code: row.code, name: row.name }))
+    departments: rows.map((row) => ({ id: row.id, code: row.code, name: row.name, isPaused: Boolean(row.is_paused) }))
   });
 });
 
@@ -349,7 +352,7 @@ router.post(
       await connection.beginTransaction();
 
       const [points] = await connection.execute<PointWorkflowRow[]>(
-        `SELECT sp.id, sp.department_id, sp.stage_id, sp.is_paused,
+        `SELECT sp.id, sp.department_id, sp.stage_id,
                  d.code AS department_code, ss.code AS stage_code
          FROM service_points sp
          JOIN departments d ON d.id = sp.department_id AND d.is_active = 1
@@ -364,15 +367,6 @@ router.post(
         response.status(403).json({
           error: "SERVICE_POINT_UNAVAILABLE",
           message: "محل خدمت انتخاب‌شده فعال نیست."
-        });
-        return;
-      }
-
-      if (point.is_paused) {
-        await connection.rollback();
-        response.status(409).json({
-          error: "SERVICE_POINT_PAUSED",
-          message: "فراخوانی این محل خدمت موقتاً بسته است. ابتدا آن را باز کنید."
         });
         return;
       }
