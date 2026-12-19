@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 
 type DisplayQueue = {
@@ -17,7 +17,7 @@ type DisplaySlide = {
 
 type DisplayCall = {
   ticketId: number;
-  servicePoint: { name: string };
+  servicePoint: { id: number; name: string };
   stageTicketNumber: number;
 };
 
@@ -33,6 +33,7 @@ export default function DisplayPage() {
   const [snapshot, setSnapshot] = useState<DisplaySnapshot>({ serviceDay: null, queues: [], calls: [] });
   const [slides, setSlides] = useState<DisplaySlide[]>([]);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  const playbackChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const refreshSnapshot = useCallback(async (announceTicketId?: number) => {
     try {
@@ -42,19 +43,31 @@ export default function DisplayPage() {
       setSnapshot(data);
       if (announceTicketId !== undefined) {
         const called = data.calls?.find((call) => call.ticketId === announceTicketId);
-        if (called && "speechSynthesis" in window) {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(
-            `شماره ${called.stageTicketNumber}، به ${called.servicePoint.name}`
-          );
-          utterance.lang = "fa-IR";
-          utterance.rate = 0.9;
-          utterance.pitch = 0.9;
-          utterance.volume = 1;
-          const voices = window.speechSynthesis.getVoices();
-          const persianVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fa"));
-          if (persianVoice) utterance.voice = persianVoice;
-          window.speechSynthesis.speak(utterance);
+        if (called) {
+          playbackChainRef.current = playbackChainRef.current
+            .catch(() => undefined)
+            .then(async () => {
+              const params = new URLSearchParams({
+                servicePointId: String(called.servicePoint.id),
+                number: String(called.stageTicketNumber)
+              });
+              const voiceResponse = await fetch(`/api/voice/public/assets?${params.toString()}`, { cache: "no-store" });
+              if (!voiceResponse.ok) throw new Error("Voice assets could not be prepared.");
+              const voiceData = (await voiceResponse.json()) as { parts: string[] };
+              for (const part of voiceData.parts) {
+                const audio = new Audio(part);
+                await new Promise<void>((resolve) => {
+                  audio.onended = () => resolve();
+                  audio.onerror = () => resolve();
+                  void audio.play().catch((error: unknown) => {
+                    console.error("Announcement playback failed:", error);
+                    resolve();
+                  });
+                });
+                await new Promise((resolve) => window.setTimeout(resolve, 90));
+              }
+            })
+            .catch((error: unknown) => console.error("Voice announcement failed:", error));
         }
       }
     } catch {
