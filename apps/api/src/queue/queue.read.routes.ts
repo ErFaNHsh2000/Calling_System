@@ -21,13 +21,14 @@ interface CurrentTicketRow extends RowDataPacket {
 interface ServicePointStateRow extends RowDataPacket {
   service_point_id: number;
   service_point_name: string;
-  point_type: "reception" | "room" | "other";
+  point_type: "reception" | "room";
   department_id: number;
   department_code: string;
   department_name: string;
   stage_id: number;
   stage_code: string;
   stage_name: string;
+  stage_type: "reception" | "doctor";
   is_paused: number;
   has_referral_destination: number;
 }
@@ -91,7 +92,7 @@ router.get(
       `SELECT sp.id AS service_point_id, sp.name AS service_point_name, sp.point_type, d.is_paused,
               d.id AS department_id, d.code AS department_code,
               d.name AS department_name,
-              ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name,
+              ss.id AS stage_id, ss.code AS stage_code, ss.name AS stage_name, ss.stage_type,
               EXISTS (
                 SELECT 1
                 FROM service_stages next_stage
@@ -101,6 +102,7 @@ router.get(
                  AND next_point.is_active = 1
                  AND next_point.point_type = 'room'
                 WHERE next_stage.department_id = d.id
+                  AND next_stage.stage_type = 'doctor'
                   AND next_stage.is_active = 1
                   AND next_stage.stage_order > ss.stage_order
               ) AS has_referral_destination
@@ -128,7 +130,7 @@ router.get(
           pointType: point.point_type,
           isPaused: Boolean(point.is_paused),
           department: { id: point.department_id, code: point.department_code, name: point.department_name },
-          stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name }
+          stage: { id: point.stage_id, code: point.stage_code, name: point.stage_name, stageType: point.stage_type }
         },
         hasReferralDestination: Boolean(point.has_referral_destination),
         serviceDay: serviceDay ? { id: serviceDay.id, status: serviceDay.status } : null,
