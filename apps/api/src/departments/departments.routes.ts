@@ -471,6 +471,59 @@ router.post("/:departmentId/service-points", async (request, response) => {
   }
 });
 
+router.delete("/service-points/:servicePointId", async (request, response) => {
+  const servicePointId = parseId(request.params.servicePointId ?? "");
+  if (!servicePointId) {
+    response.status(400).json({ error: "INVALID_SERVICE_POINT_ID", message: "شناسه محل خدمت معتبر نیست." });
+    return;
+  }
+  const connection = await database.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [points] = await connection.execute<Array<PointRow>>(
+      "SELECT id, department_id, stage_id, code, name, point_type, is_active, display_order FROM service_points WHERE id = ? FOR UPDATE",
+      [servicePointId]
+    );
+    const point = points[0];
+    if (!point) {
+      await connection.rollback();
+      response.status(404).json({ error: "SERVICE_POINT_NOT_FOUND", message: "محل خدمت پیدا نشد." });
+      return;
+    }
+    const [tickets] = await connection.execute<Array<RowDataPacket>>(
+      "SELECT id FROM tickets WHERE assigned_service_point_id = ? LIMIT 1",
+      [servicePointId]
+    );
+    const [events] = await connection.execute<Array<RowDataPacket>>(
+      "SELECT id FROM ticket_events WHERE service_point_id = ? LIMIT 1",
+      [servicePointId]
+    );
+    if (tickets.length || events.length) {
+      await connection.rollback();
+      response.status(409).json({
+        error: "SERVICE_POINT_HAS_HISTORY",
+        message: "این محل خدمت در سوابق نوبت‌ها استفاده شده است و برای حفظ تاریخچه قابل حذف نیست. می‌توانید آن را غیرفعال کنید."
+      });
+      return;
+    }
+    await connection.execute("DELETE FROM auth_sessions WHERE service_point_id = ?", [servicePointId]);
+    await connection.execute("DELETE FROM user_service_points WHERE service_point_id = ?", [servicePointId]);
+    await connection.execute(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata) VALUES (?, 'service_point_deleted', 'service_point', ?, ?)",
+      [request.auth!.id, servicePointId, JSON.stringify({ departmentId: point.department_id, stageId: point.stage_id, code: point.code, name: point.name })]
+    );
+    await connection.execute("DELETE FROM service_points WHERE id = ?", [servicePointId]);
+    await connection.commit();
+    publishQueueUpdate("service_point_deleted");
+    response.json({ message: "محل خدمت حذف شد." });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
 router.patch("/service-points/:servicePointId", async (request, response) => {
   const servicePointId = parseId(request.params.servicePointId ?? "");
   if (!servicePointId) {
