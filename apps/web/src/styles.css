@@ -496,6 +496,23 @@ button, input, select, textarea { font-family: inherit; }
 .admin-department-edit button { padding:7px 10px; border:1px solid var(--glass-border); border-radius:8px; color:var(--app-text); background:var(--glass-bg); font:inherit; font-size:10px; cursor:pointer; }
 
 
+/* Compact, expandable department management */
+.admin-management-card { gap:0; padding:0; overflow:hidden; }
+.admin-department-summary { display:flex; align-items:center; gap:12px; width:100%; min-height:58px; padding:12px 16px; border:0; color:var(--app-text); background:transparent; text-align:right; font:inherit; cursor:pointer; }
+.admin-department-summary strong { font-size:13px; font-weight:700; }
+.admin-department-summary .admin-code { min-width:110px; }
+.admin-department-summary .admin-status { margin-right:auto; }
+.admin-department-chevron { display:grid; place-items:center; width:25px; height:25px; border-radius:7px; background:var(--surface-soft); color:var(--muted); font-size:17px; }
+.admin-department-details { display:flex; flex-direction:column; gap:14px; padding:14px 16px 16px; border-top:1px solid var(--border); }
+.admin-department-details .admin-management-card-head { align-items:flex-end; }
+.admin-department-details .admin-department-edit { flex-direction:row; align-items:flex-end; flex-wrap:wrap; gap:8px; }
+.admin-department-details .admin-department-edit label { display:flex; flex-direction:column; gap:5px; color:var(--muted); font-size:10px; }
+.admin-department-details .admin-department-edit input { width:min(100%,300px); }
+.admin-department-details .admin-stage-list { gap:8px; }
+.admin-department-details .admin-stage-block { padding:10px 12px; }
+.admin-department-summary:hover { background:var(--surface-soft); }
+@media(max-width:760px) { .admin-department-summary { flex-wrap:wrap; gap:8px; } .admin-department-summary .admin-code { min-width:0; } .admin-department-details .admin-management-card-head { align-items:stretch; } }
+
 /* Admin user management */
 .admin-user-list { display:flex; flex-direction:column; gap:12px; }
 .admin-user-card { display:flex; flex-direction:column; gap:10px; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
