@@ -166,7 +166,7 @@ export default function AdminPage() {
 
   async function addStage(department: Department) {
     const draft = stageDrafts[department.id];
-    if (!draft?.name.trim() || !draft.stageType) {
+    if (!draft || !draft.name.trim() || !draft.stageType) {
       setError("نوع و نام مرحله را مشخص کنید.");
       return;
     }
