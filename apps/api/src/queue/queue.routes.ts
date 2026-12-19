@@ -148,19 +148,35 @@ router.post(
 
       const isStaff = request.auth!.roles.includes("staff");
       const isDoctor = request.auth!.roles.includes("doctor");
-      const isGeneralRegistration =
-        workflow.department_code === "general-practice" && workflow.stage_code === "registration";
       const isDoctorStage =
         workflow.department_code === "general-practice" && workflow.stage_code === "doctor";
       const isReceptionPoint = currentPoints[0]?.point_type === "reception";
+      const [referralStages] = await connection.execute<StageRow[]>(
+        `SELECT ss.id, ss.department_id, ss.name, ss.stage_order
+         FROM service_stages ss
+         WHERE ss.department_id = ? AND ss.is_active = 1
+           AND ss.stage_order > (
+             SELECT stage_order FROM service_stages WHERE id = ?
+           )
+           AND EXISTS (
+             SELECT 1 FROM service_points sp
+             WHERE sp.department_id = ss.department_id
+               AND sp.stage_id = ss.id
+               AND sp.point_type = 'room'
+               AND sp.is_active = 1
+           )
+         ORDER BY ss.stage_order, ss.id
+         LIMIT 1`,
+        [ticket.department_id, ticket.current_stage_id]
+      );
+      const referralStage = referralStages[0] ?? null;
+      const hasReferralDestination = Boolean(referralStage);
 
-      const allowedOutcomes = isGeneralRegistration && isStaff
-        ? ["refer", "no_show"]
+      const allowedOutcomes = isReceptionPoint && isStaff
+        ? hasReferralDestination ? ["refer", "no_show"] : ["served"]
         : isDoctorStage && isDoctor
           ? ["served", "no_show"]
-          : isReceptionPoint && isStaff
-            ? ["served"]
-            : [];
+          : [];
 
       if (!allowedOutcomes.includes(input.data.outcome)) {
         await connection.rollback();
@@ -172,18 +188,7 @@ router.post(
       }
 
       if (input.data.outcome === "refer") {
-        const [nextStages] = await connection.execute<StageRow[]>(
-          `SELECT id, department_id, name, stage_order
-           FROM service_stages
-           WHERE department_id = ? AND is_active = 1
-             AND stage_order > (
-               SELECT stage_order FROM service_stages WHERE id = ?
-             )
-           ORDER BY stage_order
-           LIMIT 1`,
-          [ticket.department_id, ticket.current_stage_id]
-        );
-        const nextStage = nextStages[0];
+        const nextStage = referralStage;
 
         if (!nextStage) {
           await connection.rollback();
