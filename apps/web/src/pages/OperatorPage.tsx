@@ -6,7 +6,7 @@ type ServicePoint = { id: number; code: string; name: string; departmentName: st
 type CurrentTicket = { id: number; ticketNumber: number; stageTicketNumber: number; status: string };
 type OperatorState = {
   servicePoint: {
-    id: number; name: string; isPaused: boolean;
+    id: number; name: string; pointType: "reception" | "room" | "other"; isPaused: boolean;
     department: { id: number; code: string; name: string };
     stage: { id: number; code: string; name: string };
   };
@@ -247,18 +247,20 @@ export default function OperatorPage() {
               <small>{point?.name ?? ""}</small>
             </div>
             <div className="operator-header-actions">
-              <button
-                type="button"
-                className={operatorState?.servicePoint.isPaused ? "resume-button" : "pause-button"}
-                disabled={busy || !operatorState}
-                onClick={() => void runAction(
-                  "/api/queue/service-point/pause",
-                  "PATCH",
-                  { isPaused: !operatorState?.servicePoint.isPaused }
-                )}
-              >
-                {operatorState?.servicePoint.isPaused ? "بازکردن نوبت" : "بستن نوبت"}
-              </button>
+              {point?.pointType === "reception" && (
+                <button
+                  type="button"
+                  className={operatorState?.servicePoint.isPaused ? "resume-button" : "pause-button"}
+                  disabled={busy || !operatorState}
+                  onClick={() => void runAction(
+                    "/api/queue/service-point/pause",
+                    "PATCH",
+                    { isPaused: !operatorState?.servicePoint.isPaused }
+                  )}
+                >
+                  {operatorState?.servicePoint.isPaused ? "بازکردن نوبت" : "بستن نوبت"}
+                </button>
+              )}
               <button type="button" className="secondary-button" onClick={logout}>خروج از حساب</button>
             </div>
           </section>
