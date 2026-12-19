@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { io } from "socket.io-client";
 
 type Department = { id: number; code: string; name: string; isPaused: boolean };
 type IssuedTicket = {
@@ -45,7 +46,12 @@ export default function TicketPage() {
     }
   }, []);
 
-  useEffect(() => { void loadDepartments(); }, [loadDepartments]);
+  useEffect(() => {
+    void loadDepartments();
+    const socket = io({ transports: ["websocket", "polling"] });
+    socket.on("queue:updated", () => void loadDepartments());
+    return () => { socket.removeAllListeners(); socket.disconnect(); };
+  }, [loadDepartments]);
 
   function printTicket(ticket: IssuedTicket["ticket"]) {
     const frame = printFrame.current;
