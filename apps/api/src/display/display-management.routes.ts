@@ -121,13 +121,8 @@ router.delete("/groups/:groupId", async (request, response) => {
     response.status(400).json({ error: "INVALID_GROUP_ID", message: "شناسه گروه معتبر نیست." });
     return;
   }
-  const [assigned] = await database.execute<IdRow[]>(
-    "SELECT id FROM service_stages WHERE display_group_id = ? LIMIT 1", [id]
-  );
-  if (assigned.length) {
-    response.status(409).json({ error: "GROUP_IN_USE", message: "ابتدا مراحل خدمت متصل به این گروه را به گروه دیگری منتقل کنید؛ سپس گروه را حذف کنید." });
-    return;
-  }
+  // Delete only the display grouping; keep its departments, stages, service points, and tickets.
+  await database.execute("UPDATE service_stages SET display_group_id = NULL WHERE display_group_id = ?", [id]);
   const [result] = await database.execute<ResultSetHeader>("DELETE FROM display_groups WHERE id = ?", [id]);
   if (!result.affectedRows) {
     response.status(404).json({ error: "GROUP_NOT_FOUND", message: "گروه نمایشی پیدا نشد." });
