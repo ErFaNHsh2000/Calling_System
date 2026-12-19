@@ -1,3 +1,27 @@
+-- Stop before any schema change if legacy departments already violate the two-stage model.
+-- The duplicate primary-key insert deliberately fails for any department with
+-- more than one reception stage, more than one later stage, or more than two stages.
+CREATE TEMPORARY TABLE stage_type_preflight (
+  department_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
+) ENGINE=MEMORY;
+
+INSERT INTO stage_type_preflight (department_id)
+SELECT department_id
+FROM service_stages
+GROUP BY department_id
+HAVING COUNT(*) > 2
+   OR SUM(CASE WHEN stage_order = 1 THEN 1 ELSE 0 END) > 1
+   OR SUM(CASE WHEN stage_order > 1 THEN 1 ELSE 0 END) > 1
+UNION ALL
+SELECT department_id
+FROM service_stages
+GROUP BY department_id
+HAVING COUNT(*) > 2
+   OR SUM(CASE WHEN stage_order = 1 THEN 1 ELSE 0 END) > 1
+   OR SUM(CASE WHEN stage_order > 1 THEN 1 ELSE 0 END) > 1;
+
+DROP TEMPORARY TABLE stage_type_preflight;
+
 -- Give every service stage an explicit workflow type and enforce one stage of each type per department.
 ALTER TABLE service_stages
   ADD COLUMN stage_type ENUM('reception', 'doctor') NOT NULL DEFAULT 'reception' AFTER name;
