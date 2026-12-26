@@ -29,10 +29,18 @@ type DisplaySnapshot = {
   calls: DisplayCall[];
 };
 
+type ActiveAnnouncement = {
+  call: DisplayCall;
+  closing: boolean;
+};
+
+const wait = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
+
 export default function DisplayPage() {
   const [snapshot, setSnapshot] = useState<DisplaySnapshot>({ serviceDay: null, queues: [], calls: [] });
   const [slides, setSlides] = useState<DisplaySlide[]>([]);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  const [activeAnnouncement, setActiveAnnouncement] = useState<ActiveAnnouncement | null>(null);
   const playbackChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const refreshSnapshot = useCallback(async (announceTicketId?: number) => {
@@ -47,24 +55,36 @@ export default function DisplayPage() {
           playbackChainRef.current = playbackChainRef.current
             .catch(() => undefined)
             .then(async () => {
-              const params = new URLSearchParams({
-                servicePointId: String(called.servicePoint.id),
-                number: String(called.stageTicketNumber)
-              });
-              const voiceResponse = await fetch(`/api/voice/public/assets?${params.toString()}`, { cache: "no-store" });
-              if (!voiceResponse.ok) throw new Error("Voice assets could not be prepared.");
-              const voiceData = (await voiceResponse.json()) as { audioUrl: string };
-              const audio = new Audio(voiceData.audioUrl);
-              await new Promise<void>((resolve) => {
-                audio.onended = () => resolve();
-                audio.onerror = () => resolve();
-                void audio.play().catch((error: unknown) => {
-                  console.error("Announcement playback failed:", error);
-                  resolve();
+              setActiveAnnouncement({ call: called, closing: false });
+              try {
+                const params = new URLSearchParams({
+                  servicePointId: String(called.servicePoint.id),
+                  number: String(called.stageTicketNumber)
                 });
-              });
-            })
-            .catch((error: unknown) => console.error("Voice announcement failed:", error));
+                const voiceResponse = await fetch(`/api/voice/public/assets?${params.toString()}`, { cache: "no-store" });
+                if (!voiceResponse.ok) throw new Error("Voice assets could not be prepared.");
+                const voiceData = (await voiceResponse.json()) as { audioUrl: string };
+                const audio = new Audio(voiceData.audioUrl);
+                audio.preload = "auto";
+                audio.volume = 1;
+                await new Promise<void>((resolve) => {
+                  audio.onended = () => resolve();
+                  audio.onerror = () => resolve();
+                  void audio.play().catch((error: unknown) => {
+                    console.error("Announcement playback failed:", error);
+                    resolve();
+                  });
+                });
+              } catch (error) {
+                console.error("Voice announcement failed:", error);
+                // Keep the visual call long enough to remain readable if an audio asset fails.
+                await wait(3500);
+              } finally {
+                setActiveAnnouncement({ call: called, closing: true });
+                await wait(450);
+                setActiveAnnouncement(null);
+              }
+            });
         }
       }
     } catch {
@@ -146,6 +166,24 @@ export default function DisplayPage() {
             </div>
           )}
         </section>
+      )}
+
+      {activeAnnouncement && (
+        <div
+          className={`display-announcement-overlay${activeAnnouncement.closing ? " is-closing" : ""}`}
+          role="status"
+          aria-live="assertive"
+        >
+          <div className="display-announcement-card">
+            <span className="display-announcement-label">شماره فراخوان‌شده</span>
+            <strong className="display-announcement-number">
+              {activeAnnouncement.call.stageTicketNumber.toLocaleString("fa-IR")}
+            </strong>
+            <span className="display-announcement-destination">
+              {activeAnnouncement.call.servicePoint.name}
+            </span>
+          </div>
+        </div>
       )}
     </main>
   );
