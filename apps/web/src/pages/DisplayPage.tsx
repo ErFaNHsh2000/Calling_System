@@ -41,6 +41,8 @@ export default function DisplayPage() {
   const [slides, setSlides] = useState<DisplaySlide[]>([]);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [activeAnnouncement, setActiveAnnouncement] = useState<ActiveAnnouncement | null>(null);
+  const [displayStarted, setDisplayStarted] = useState(false);
+  const [audioUnlockError, setAudioUnlockError] = useState(false);
   const playbackChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const refreshSnapshot = useCallback(async (announceTicketId?: number) => {
@@ -140,6 +142,40 @@ export default function DisplayPage() {
 
   const hasOpenDay = snapshot.serviceDay?.status === "open";
   const currentSlide = slides[currentSlideIndex] ?? slides[0];
+
+  const startDisplay = async () => {
+    // A successful media play inside this tap unlocks subsequent announcement playback in supported Android browsers.
+    const silentWav = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+    const unlockAudio = new Audio(silentWav);
+    unlockAudio.volume = 0;
+    try {
+      await unlockAudio.play();
+      unlockAudio.pause();
+      unlockAudio.currentTime = 0;
+      setAudioUnlockError(false);
+      setDisplayStarted(true);
+    } catch (error) {
+      console.error("Could not unlock announcement audio:", error);
+      setAudioUnlockError(true);
+    }
+  };
+
+  if (!displayStarted) {
+    return (
+      <main className="display-welcome-screen">
+        <section className="display-welcome-card">
+          <div className="display-welcome-mark" aria-hidden="true">M</div>
+          <p className="display-welcome-eyebrow">MADAR SCHOOL CLINIC</p>
+          <h1>نمایشگر نوبت‌دهی درمانگاه مدرس</h1>
+          <p className="display-welcome-description">برای مشاهده نوبت‌ها و فعال‌سازی صدای فراخوان، دکمه شروع را انتخاب کنید.</p>
+          <button type="button" className="display-start-button" onClick={() => void startDisplay()}>
+            شروع نمایشگر
+          </button>
+          {audioUnlockError && <p className="display-welcome-error">فعال‌سازی صدا انجام نشد. دوباره دکمه شروع را لمس کنید.</p>}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="display-screen">
