@@ -1072,3 +1072,83 @@ button, input, select, textarea { font-family: inherit; }
     max-height:calc(100dvh - 210px);
   }
 }
+
+
+/* Sequential call announcement overlay */
+.display-announcement-overlay {
+  position:fixed;
+  z-index:1000;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:rgb(1 8 22 / 78%);
+  backdrop-filter:blur(10px);
+  animation:display-announcement-backdrop-in .28s ease both;
+}
+.display-announcement-card {
+  width:min( min(900px, 92vw), 90vh );
+  min-height:min(480px, 72vh);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(16px,3vh,30px);
+  padding:clamp(28px,5vw,64px);
+  border:2px solid rgb(56 189 248 / 75%);
+  border-radius:clamp(22px,3vw,38px);
+  color:#fff;
+  text-align:center;
+  background:linear-gradient(145deg,#123b68 0%,#071a35 100%);
+  box-shadow:0 24px 90px rgb(0 0 0 / 55%),0 0 55px rgb(14 165 233 / 28%),inset 0 1px 0 rgb(255 255 255 / 15%);
+  animation:display-announcement-pop .42s cubic-bezier(.18,.85,.25,1.18) both;
+}
+.display-announcement-label {
+  color:#bae6fd;
+  font-size:clamp(18px,2.2vw,30px);
+  font-weight:700;
+}
+.display-announcement-number {
+  color:#ffd000;
+  font-size:clamp(110px,22vw,260px);
+  font-weight:900;
+  line-height:1;
+  text-shadow:0 6px 35px rgb(255 208 0 / 22%);
+}
+.display-announcement-destination {
+  color:#fff;
+  font-size:clamp(28px,5vw,58px);
+  font-weight:800;
+  line-height:1.5;
+}
+.display-announcement-overlay.is-closing {
+  animation:display-announcement-backdrop-out .45s ease both;
+}
+.display-announcement-overlay.is-closing .display-announcement-card {
+  animation:display-announcement-pop-out .45s ease both;
+}
+@keyframes display-announcement-backdrop-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes display-announcement-backdrop-out {
+  from { opacity:1; }
+  to { opacity:0; }
+}
+@keyframes display-announcement-pop {
+  from { opacity:0; transform:translateY(22px) scale(.72); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes display-announcement-pop-out {
+  from { opacity:1; transform:translateY(0) scale(1); }
+  to { opacity:0; transform:translateY(10px) scale(.82); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .display-announcement-overlay,
+  .display-announcement-card,
+  .display-announcement-overlay.is-closing,
+  .display-announcement-overlay.is-closing .display-announcement-card {
+    animation-duration:.01ms;
+  }
+}
