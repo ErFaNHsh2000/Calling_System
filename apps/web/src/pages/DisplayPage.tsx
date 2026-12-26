@@ -51,7 +51,7 @@ export default function DisplayPage() {
       if (!response.ok) throw new Error("Display snapshot request failed");
       const data = (await response.json()) as DisplaySnapshot;
       setSnapshot(data);
-      if (announceTicketId !== undefined) {
+      if (announceTicketId !== undefined && displayStarted) {
         const called = data.calls?.find((call) => call.ticketId === announceTicketId);
         if (called) {
           playbackChainRef.current = playbackChainRef.current
@@ -96,7 +96,7 @@ export default function DisplayPage() {
     } catch {
       // Keep the last successfully received display data visible.
     }
-  }, []);
+  }, [displayStarted]);
 
   const refreshSlides = useCallback(async () => {
     try {
@@ -145,8 +145,31 @@ export default function DisplayPage() {
 
   const startDisplay = async () => {
     // A successful media play inside this tap unlocks subsequent announcement playback in supported Android browsers.
-    const silentWav = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-    const unlockAudio = new Audio(silentWav);
+    const sampleRate = 8000;
+    const sampleCount = 800;
+    const wavBuffer = new ArrayBuffer(44 + sampleCount);
+    const wavView = new DataView(wavBuffer);
+    const writeText = (offset: number, value: string) => {
+      for (let index = 0; index < value.length; index += 1) wavView.setUint8(offset + index, value.charCodeAt(index));
+    };
+    writeText(0, "RIFF");
+    wavView.setUint32(4, 36 + sampleCount, true);
+    writeText(8, "WAVE");
+    writeText(12, "fmt ");
+    wavView.setUint32(16, 16, true);
+    wavView.setUint16(20, 1, true);
+    wavView.setUint16(22, 1, true);
+    wavView.setUint32(24, sampleRate, true);
+    wavView.setUint32(28, sampleRate, true);
+    wavView.setUint16(32, 1, true);
+    wavView.setUint16(34, 8, true);
+    writeText(36, "data");
+    wavView.setUint32(40, sampleCount, true);
+    for (let index = 44; index < 44 + sampleCount; index += 1) wavView.setUint8(index, 128);
+    let binary = "";
+    const wavBytes = new Uint8Array(wavBuffer);
+    for (let index = 0; index < wavBytes.length; index += 1) binary += String.fromCharCode(wavBytes[index]!);
+    const unlockAudio = new Audio(`data:audio/wav;base64,${btoa(binary)}`);
     unlockAudio.volume = 0;
     try {
       await unlockAudio.play();
