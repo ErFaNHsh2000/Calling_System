@@ -67,14 +67,18 @@ export default function DisplayPage() {
                 const audio = new Audio(voiceData.audioUrl);
                 audio.preload = "auto";
                 audio.volume = 1;
-                await new Promise<void>((resolve) => {
-                  audio.onended = () => resolve();
-                  audio.onerror = () => resolve();
-                  void audio.play().catch((error: unknown) => {
-                    console.error("Announcement playback failed:", error);
-                    resolve();
-                  });
+                const played = await new Promise<boolean>((resolve) => {
+                  audio.onended = () => resolve(true);
+                  audio.onerror = () => resolve(false);
+                  void audio.play().then(
+                    () => undefined,
+                    (error: unknown) => {
+                      console.error("Announcement playback failed:", error);
+                      resolve(false);
+                    }
+                  );
                 });
+                if (!played) await wait(3500);
               } catch (error) {
                 console.error("Voice announcement failed:", error);
                 // Keep the visual call long enough to remain readable if an audio asset fails.
