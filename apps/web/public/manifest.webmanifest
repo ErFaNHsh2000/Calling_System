@@ -1,0 +1,21 @@
+{
+  "name": "نمایشگر نوبت‌دهی درمانگاه مدرس",
+  "short_name": "نمایشگر درمانگاه",
+  "description": "نمایش شماره نوبت‌ها و فراخوان مراجعان درمانگاه مدرس",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/display",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#020b1b",
+  "theme_color": "#071a3a",
+  "icons": [
+    {
+      "src": "/icons/clinic-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
