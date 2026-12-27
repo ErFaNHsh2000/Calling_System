@@ -108,10 +108,10 @@ export default function TicketPage() {
 <style>
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { width: 74mm; margin: 0 auto; padding: 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
+  body { width: 74mm; margin: 0 auto; padding: 0 3mm 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
   .brand { font-size: 15px; line-height: 1.3; font-weight: 800; white-space: nowrap; margin-bottom: 3mm; }
   .caption { font-size: 15px; font-weight: bold; margin-bottom: 1mm; }
-  .number { display: flex; align-items: center; justify-content: center; min-height: 30mm; border: 1.5px solid #000; border-radius: 4mm; font-size: 68px; line-height: 1.1; font-weight: 900; margin: 2mm 0 3mm; padding: 1mm; }
+  .number { display: flex; align-items: center; justify-content: center; min-height: 30mm; border: 1.5px solid #000; border-radius: 4mm; font-size: 82px; line-height: 1; font-weight: 900; margin: 2mm 0 3mm; padding: 1mm; }
   .destination { border: 1px solid #000; border-radius: 3mm; padding: 2mm; margin-top: 2mm; }
   .department-label, .stage-label { font-size: 12px; font-weight: bold; margin-bottom: 1mm; }
   .department { font-size: 18px; line-height: 1.35; font-weight: 800; margin: 0 0 2mm; }
