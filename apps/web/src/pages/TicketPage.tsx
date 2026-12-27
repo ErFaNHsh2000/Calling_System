@@ -109,19 +109,19 @@ export default function TicketPage() {
   @page { margin: 3mm; }
   * { box-sizing: border-box; }
   body { width: 72mm; margin: 0 auto; padding: 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
-  .brand { font-size: 19px; line-height: 1.5; font-weight: 800; margin-bottom: 5mm; }
-  .caption { font-size: 19px; font-weight: bold; margin-bottom: 2mm; }
-  .number { display: flex; align-items: center; justify-content: center; min-height: 42mm; border: 2px solid #000; border-radius: 5mm; font-size: 100px; line-height: 1.1; font-weight: 900; margin: 3mm 0 5mm; padding: 2mm; }
-  .destination { border: 1.5px solid #000; border-radius: 3mm; padding: 3mm 2mm; margin-top: 4mm; }
-  .department-label, .stage-label { font-size: 15px; font-weight: bold; margin-bottom: 1mm; }
-  .department { font-size: 23px; line-height: 1.5; font-weight: 800; margin: 0 0 3mm; }
-  .stage-label { border-top: 1px dashed #000; padding-top: 2mm; }
-  .stage { font-size: 21px; line-height: 1.5; font-weight: 800; margin-top: 1mm; }
-  .footer { font-size: 14px; font-weight: bold; margin-top: 6mm; border-top: 1px dashed #000; padding-top: 3mm; }
+  .brand { font-size: 15px; line-height: 1.3; font-weight: 800; white-space: nowrap; margin-bottom: 3mm; }
+  .caption { font-size: 15px; font-weight: bold; margin-bottom: 1mm; }
+  .number { display: flex; align-items: center; justify-content: center; min-height: 30mm; border: 1.5px solid #000; border-radius: 4mm; font-size: 68px; line-height: 1.1; font-weight: 900; margin: 2mm 0 3mm; padding: 1mm; }
+  .destination { border: 1px solid #000; border-radius: 3mm; padding: 2mm; margin-top: 2mm; }
+  .department-label, .stage-label { font-size: 12px; font-weight: bold; margin-bottom: 1mm; }
+  .department { font-size: 18px; line-height: 1.35; font-weight: 800; margin: 0 0 2mm; }
+  .stage-label { border-top: 1px dashed #000; padding-top: 1.5mm; }
+  .stage { font-size: 17px; line-height: 1.35; font-weight: 800; margin-top: 1mm; }
+  .footer { font-size: 11px; font-weight: bold; margin-top: 4mm; border-top: 1px dashed #000; padding-top: 2mm; }
 </style>
 </head>
 <body>
-  <div class="brand">درمانگاه شایسته سلیمانی<br>(بیست و رمضان)</div>
+  <div class="brand">درمانگاه شهید سلیمانی (۲۰رمضان)</div>
   <div class="caption">شماره نوبت شما</div>
   <div class="number">${number}</div>
   <div class="destination">
