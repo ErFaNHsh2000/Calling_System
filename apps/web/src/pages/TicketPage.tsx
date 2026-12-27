@@ -106,9 +106,30 @@ export default function TicketPage() {
 <head>
 <meta charset="utf-8">
 <style>
+  @font-face {
+    font-family: "IRANSansXFaNum";
+    src: url("${window.location.origin}/fonts/IRANSansXFaNum-Regular.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "IRANSansXFaNum";
+    src: url("${window.location.origin}/fonts/IRANSansXFaNum-Bold.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 700;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "IRANSansXFaNum";
+    src: url("${window.location.origin}/fonts/IRANSansXFaNum-Black.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 900;
+    font-display: block;
+  }
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { width: 74mm; margin: 0 auto; padding: 0 3mm 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
+  body { width: 74mm; margin: 0 auto; padding: 0 3mm 3mm; color: #000; font-family: "IRANSansXFaNum", sans-serif; text-align: center; }
   .brand-logo { display: block; width: 14mm; height: 14mm; object-fit: contain; margin: 0 auto 1mm; }\n  .brand { font-size: 15px; line-height: 1.3; font-weight: 800; white-space: nowrap; margin-bottom: 3mm; }
   .caption { font-size: 15px; font-weight: bold; margin-bottom: 1mm; }
   .number { display: flex; align-items: center; justify-content: center; min-height: 30mm; border: 1.5px solid #000; border-radius: 4mm; font-size: 82px; line-height: 1; font-weight: 900; margin: 2mm 0 3mm; padding: 1mm; }
@@ -158,7 +179,10 @@ export default function TicketPage() {
 
       readyPrintWindow.addEventListener("afterprint", finishPrint, { once: true });
       readyPrintWindow.focus();
-      window.setTimeout(() => readyPrintWindow.print(), 150);
+      // Wait for the locally hosted IRANSansXFaNum font files before printing.
+      void readyPrintWindow.document.fonts.ready.then(() => {
+        window.setTimeout(() => readyPrintWindow.print(), 150);
+      });
 
       // If the browser does not report the end of printing, keep the same ticket
       // available for retry instead of issuing a second ticket.
