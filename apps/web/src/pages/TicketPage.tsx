@@ -24,21 +24,48 @@ async function readResponse(response: Response) {
   return data;
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    };
+    return entities[character];
+  });
+}
+
 export default function TicketPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [issuingCode, setIssuingCode] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
+  const [pendingPrintTicket, setPendingPrintTicket] = useState<IssuedTicket["ticket"] | null>(null);
   const printFrame = useRef<HTMLIFrameElement | null>(null);
+  const printTimeout = useRef<number | null>(null);
+  const resetTimeout = useRef<number | null>(null);
+
+  const clearPrintTimers = useCallback(() => {
+    if (printTimeout.current !== null) {
+      window.clearTimeout(printTimeout.current);
+      printTimeout.current = null;
+    }
+    if (resetTimeout.current !== null) {
+      window.clearTimeout(resetTimeout.current);
+      resetTimeout.current = null;
+    }
+  }, []);
 
   const loadDepartments = useCallback(async () => {
     setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/queue/public/departments", { cache: "no-store" });
       const data = await readResponse(response);
       setDepartments(Array.isArray(data.departments) ? data.departments : []);
+      setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت فهرست بخش‌ها ناموفق بود.");
     } finally {
@@ -50,20 +77,30 @@ export default function TicketPage() {
     void loadDepartments();
     const socket = io({ transports: ["websocket", "polling"] });
     socket.on("queue:updated", () => void loadDepartments());
-    return () => { socket.removeAllListeners(); socket.disconnect(); };
-  }, [loadDepartments]);
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      clearPrintTimers();
+    };
+  }, [loadDepartments, clearPrintTimers]);
 
   function printTicket(ticket: IssuedTicket["ticket"]) {
+    clearPrintTimers();
+    setPendingPrintTicket(ticket);
+    setError("");
+
     const frame = printFrame.current;
     const printWindow = frame?.contentWindow;
     if (!frame || !printWindow) {
-      setError("نوبت صادر شد، اما پنجره چاپ در دسترس نیست. لطفاً چاپگر را بررسی کنید.");
-      setIssuingCode("");
+      setError("نوبت صادر شده است، اما بخش چاپ در دسترس نیست. می‌توانید همین شماره را دوباره چاپ کنید.");
       setStatusMessage("");
+      setIssuingCode("");
       return;
     }
 
     const number = ticket.stageTicketNumber.toLocaleString("fa-IR");
+    const departmentName = escapeHtml(ticket.department.name);
+    const stageName = escapeHtml(ticket.stage.name);
     const html = `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -84,30 +121,50 @@ export default function TicketPage() {
   <div class="brand">درمانگاه</div>
   <div class="caption">شماره نوبت شما</div>
   <div class="number">${number}</div>
-  <div class="department">${ticket.department.name}</div>
-  <div class="stage">${ticket.stage.name}</div>
+  <div class="department">${departmentName}</div>
+  <div class="stage">${stageName}</div>
   <div class="footer">لطفاً منتظر اعلام شماره خود باشید.</div>
 </body>
 </html>`;
 
-    const afterPrint = () => {
-      printWindow.removeEventListener("afterprint", afterPrint);
-      window.setTimeout(() => {
-        setIssuingCode("");
+    frame.onload = () => {
+      const readyPrintWindow = frame.contentWindow;
+      if (!readyPrintWindow) {
+        setError("نوبت صادر شده است، اما پنجره چاپ در دسترس نیست. می‌توانید همین شماره را دوباره چاپ کنید.");
         setStatusMessage("");
-        void loadDepartments();
-      }, 700);
+        setIssuingCode("");
+        return;
+      }
+
+      const finishPrint = () => {
+        clearPrintTimers();
+        readyPrintWindow.removeEventListener("afterprint", finishPrint);
+        setError("");
+        setStatusMessage("درخواست چاپ ارسال شد؛ لطفاً فیش خود را بردارید.");
+        resetTimeout.current = window.setTimeout(() => {
+          setPendingPrintTicket(null);
+          setIssuingCode("");
+          setStatusMessage("");
+          void loadDepartments();
+        }, 1800);
+      };
+
+      readyPrintWindow.addEventListener("afterprint", finishPrint, { once: true });
+      readyPrintWindow.focus();
+      window.setTimeout(() => readyPrintWindow.print(), 150);
+
+      // If the browser does not report the end of printing, keep the same ticket
+      // available for retry instead of issuing a second ticket.
+      printTimeout.current = window.setTimeout(() => {
+        readyPrintWindow.removeEventListener("afterprint", finishPrint);
+        setError("پایان فرایند چاپ از مرورگر تأیید نشد. پرینتر را بررسی کنید؛ می‌توانید همین شماره را دوباره چاپ کنید.");
+        setStatusMessage("");
+        setIssuingCode("");
+      }, 20000);
     };
 
-    printWindow.addEventListener("afterprint", afterPrint);
-    frame.onload = () => {
-      setStatusMessage("نوبت صادر شد؛ در حال ارسال برگه به چاپگر...");
-      printWindow.focus();
-      printWindow.print();
-    };
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
+    setStatusMessage("نوبت صادر شد؛ در حال ارسال به فیش‌پرینتر...");
+    frame.srcdoc = html;
   }
 
   async function issueTicket(department: Department) {
@@ -122,13 +179,19 @@ export default function TicketPage() {
         body: JSON.stringify({ departmentCode: department.code })
       });
       const data = await readResponse(response) as IssuedTicket;
-      setStatusMessage("نوبت صادر شد؛ در حال آماده‌سازی چاپ...");
       printTicket(data.ticket);
     } catch (err) {
       setError(err instanceof Error ? err.message : "صدور نوبت ناموفق بود.");
       setIssuingCode("");
       setStatusMessage("");
     }
+  }
+
+  function retryPendingPrint() {
+    if (!pendingPrintTicket || issuingCode) return;
+    setIssuingCode(pendingPrintTicket.department.code);
+    setStatusMessage("در حال ارسال مجدد همان شماره به چاپگر...");
+    printTicket(pendingPrintTicket);
   }
 
   return (
@@ -138,6 +201,14 @@ export default function TicketPage() {
           <div className="ticket-spinner" />
           <h2>{statusMessage || "در حال انجام..."}</h2>
           <p>لطفاً تا پایان صدور و چاپ نوبت صبر کنید.</p>
+        </section>
+      ) : pendingPrintTicket && error ? (
+        <section className="ticket-progress" aria-live="polite">
+          <h2>نوبت شما صادر شده است</h2>
+          <p>{error}</p>
+          <button type="button" className="ticket-department" onClick={retryPendingPrint}>
+            چاپ مجدد همین نوبت
+          </button>
         </section>
       ) : loading ? (
         <div className="ticket-empty">در حال دریافت فهرست بخش‌ها...</div>
@@ -162,7 +233,10 @@ export default function TicketPage() {
         </section>
       )}
 
-      {error && <div className="ticket-error" role="alert">{error}</div>}
+      {error && !pendingPrintTicket && <div className="ticket-error" role="alert">{error}</div>}
+      {statusMessage && !issuingCode && !error && (
+        <div className="ticket-success" role="status">{statusMessage}</div>
+      )}
       <iframe ref={printFrame} className="ticket-print-frame" title="چاپ برگه نوبت" />
     </main>
   );
