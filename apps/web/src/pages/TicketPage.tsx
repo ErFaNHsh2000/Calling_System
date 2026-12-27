@@ -106,9 +106,9 @@ export default function TicketPage() {
 <head>
 <meta charset="utf-8">
 <style>
-  @page { margin: 3mm; }
+  @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { width: 72mm; margin: 0 auto; padding: 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
+  body { width: 74mm; margin: 0 auto; padding: 3mm; color: #000; font-family: Tahoma, Arial, sans-serif; text-align: center; }
   .brand { font-size: 15px; line-height: 1.3; font-weight: 800; white-space: nowrap; margin-bottom: 3mm; }
   .caption { font-size: 15px; font-weight: bold; margin-bottom: 1mm; }
   .number { display: flex; align-items: center; justify-content: center; min-height: 30mm; border: 1.5px solid #000; border-radius: 4mm; font-size: 68px; line-height: 1.1; font-weight: 900; margin: 2mm 0 3mm; padding: 1mm; }
@@ -121,7 +121,7 @@ export default function TicketPage() {
 </style>
 </head>
 <body>
-  <div class="brand">درمانگاه شهید سلیمانی (۲۰رمضان)</div>
+  <div class="brand">درمانگاه شهید سلیمانی (۲۰ رمضان)</div>
   <div class="caption">شماره نوبت شما</div>
   <div class="number">${number}</div>
   <div class="destination">
