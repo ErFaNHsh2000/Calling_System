@@ -23,6 +23,8 @@ interface SummaryRow extends RowDataPacket {
   waiting: number;
   in_service: number;
   completed: number;
+  no_show: number;
+  rejected: number;
   cancelled: number;
   expired: number;
 }
@@ -33,6 +35,8 @@ interface DepartmentSummaryRow extends RowDataPacket {
   waiting: number;
   inService: number;
   completed: number;
+  noShow: number;
+  rejected: number;
   cancelled: number;
   expired: number;
 }
@@ -87,7 +91,9 @@ router.get("/summary", authenticate, requireRoles("admin"), async (request, resp
     `SELECT COUNT(*) AS total,
             COALESCE(SUM(t.status = 'waiting'), 0) AS waiting,
             COALESCE(SUM(t.status = 'in_service'), 0) AS in_service,
-            COALESCE(SUM(t.status = 'completed'), 0) AS completed,
+            COALESCE(SUM(t.status = 'completed' AND (t.completion_outcome = 'served' OR t.completion_outcome IS NULL)), 0) AS completed,
+            COALESCE(SUM(t.status = 'completed' AND t.completion_outcome = 'no_show'), 0) AS no_show,
+            COALESCE(SUM(t.status = 'completed' AND t.completion_outcome = 'rejected'), 0) AS rejected,
             COALESCE(SUM(t.status = 'cancelled'), 0) AS cancelled,
             COALESCE(SUM(t.status = 'expired'), 0) AS expired
      FROM tickets t JOIN service_days sd ON sd.id = t.service_day_id
@@ -98,7 +104,9 @@ router.get("/summary", authenticate, requireRoles("admin"), async (request, resp
     `SELECT d.id AS departmentId, d.name AS departmentName, COUNT(*) AS total,
             COALESCE(SUM(t.status = 'waiting'), 0) AS waiting,
             COALESCE(SUM(t.status = 'in_service'), 0) AS inService,
-            COALESCE(SUM(t.status = 'completed'), 0) AS completed,
+            COALESCE(SUM(t.status = 'completed' AND (t.completion_outcome = 'served' OR t.completion_outcome IS NULL)), 0) AS completed,
+            COALESCE(SUM(t.status = 'completed' AND t.completion_outcome = 'no_show'), 0) AS noShow,
+            COALESCE(SUM(t.status = 'completed' AND t.completion_outcome = 'rejected'), 0) AS rejected,
             COALESCE(SUM(t.status = 'cancelled'), 0) AS cancelled,
             COALESCE(SUM(t.status = 'expired'), 0) AS expired
      FROM tickets t
@@ -109,13 +117,15 @@ router.get("/summary", authenticate, requireRoles("admin"), async (request, resp
      ORDER BY total DESC, d.name`,
     params
   );
-  const summary = summaryRows[0] ?? { total: 0, waiting: 0, in_service: 0, completed: 0, cancelled: 0, expired: 0 };
+  const summary = summaryRows[0] ?? { total: 0, waiting: 0, in_service: 0, completed: 0, no_show: 0, rejected: 0, cancelled: 0, expired: 0 };
   response.json({
     summary: {
       total: Number(summary.total),
       waiting: Number(summary.waiting),
       inService: Number(summary.in_service),
       completed: Number(summary.completed),
+      noShow: Number(summary.no_show),
+      rejected: Number(summary.rejected),
       cancelled: Number(summary.cancelled),
       expired: Number(summary.expired)
     },
@@ -126,6 +136,8 @@ router.get("/summary", authenticate, requireRoles("admin"), async (request, resp
       waiting: Number(row.waiting),
       inService: Number(row.inService),
       completed: Number(row.completed),
+      noShow: Number(row.noShow),
+      rejected: Number(row.rejected),
       cancelled: Number(row.cancelled),
       expired: Number(row.expired)
     }))
