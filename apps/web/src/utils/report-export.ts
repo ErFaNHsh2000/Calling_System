@@ -65,28 +65,51 @@ function columnName(index: number): string {
   return result;
 }
 
-function worksheetXml(rows: CellValue[][], widths: number[], enableFilter = true): string {
+type WorksheetOptions = {
+  headerRow?: number;
+  freezeRows?: number;
+  autoFilter?: boolean;
+  mergeCells?: string[];
+  rowHeights?: Record<number, number>;
+  styleForCell?: (rowIndex: number, columnIndex: number, value: CellValue) => number;
+};
+
+function worksheetXml(rows: CellValue[][], widths: number[], options: WorksheetOptions = {}): string {
+  const headerRow = options.headerRow ?? 0;
+  const freezeRows = options.freezeRows ?? (options.autoFilter ? headerRow + 1 : 0);
   const rowXml = rows.map((row, rowIndex) => {
     const cells = row.map((value, columnIndex) => {
       if (value === null || value === undefined || value === "") return "";
       const reference = `${columnName(columnIndex)}${rowIndex + 1}`;
-      const style = rowIndex === 0 ? ' s="1"' : "";
+      const styleId = options.styleForCell?.(rowIndex, columnIndex, value);
+      const style = styleId === undefined ? "" : ` s="${styleId}"`;
       if (typeof value === "number" && Number.isFinite(value)) {
         return `<c r="${reference}" t="n"${style}><v>${value}</v></c>`;
       }
       return `<c r="${reference}" t="inlineStr"${style}><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
     }).join("");
-    return `<row r="${rowIndex + 1}">${cells}</row>`;
+    const height = options.rowHeights?.[rowIndex];
+    const rowAttrs = height ? ` ht="${height}" customHeight="1"` : "";
+    return `<row r="${rowIndex + 1}"${rowAttrs}>${cells}</row>`;
   }).join("");
   const cols = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("");
-  const filterXml = enableFilter ? `<autoFilter ref="A1:${columnName(Math.max(0, widths.length - 1))}${Math.max(1, rows.length)}"/>` : "";
+  const filterXml = options.autoFilter
+    ? `<autoFilter ref="A${headerRow + 1}:${columnName(Math.max(0, widths.length - 1))}${Math.max(headerRow + 1, rows.length)}"/>`
+    : "";
+  const mergeXml = options.mergeCells?.length
+    ? `<mergeCells count="${options.mergeCells.length}">${options.mergeCells.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>`
+    : "";
+  const pane = freezeRows
+    ? `<pane ySplit="${freezeRows}" topLeftCell="A${freezeRows + 1}" activePane="bottomRight" state="frozen"/>`
+    : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
-  <cols>${cols}</cols><sheetData>${rowXml}</sheetData>${filterXml}
+  <sheetViews><sheetView rightToLeft="1" showGridLines="0" zoomScale="90" workbookViewId="0">${pane}</sheetView></sheetViews>
+  <sheetFormatPr defaultRowHeight="22"/>
+  <cols>${cols}</cols><sheetData>${rowXml}</sheetData>${mergeXml}${filterXml}
+  <pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
 </worksheet>`;
 }
-
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -177,36 +200,81 @@ function outcomeLabel(outcome: string | null): string {
   return ({ served: "خدمت انجام‌شده", no_show: "عدم مراجعه", rejected: "رد خدمت", unspecified: "نامشخص" } as Record<string, string>)[outcome ?? ""] ?? "";
 }
 export function downloadReportWorkbook(data: ReportExportData, filenameDate: string, filters: string[] = []) {
-  const generatedAt = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "long", timeStyle: "short" }).format(new Date());
+  const generatedAt = new Intl.DateTimeFormat("fa-IR", {
+    timeZone: "Asia/Tehran", dateStyle: "long", timeStyle: "short"
+  }).format(new Date());
+
   const summaryRows: CellValue[][] = [
-    ["گزارش آماری نوبت‌های درمانگاه"],
-    ["زمان تهیه", generatedAt],
-    ...filters.map((filter) => ["فیلتر", filter]),
-    ["تعداد کل نوبت‌ها", data.summary.total],
-    ["تکمیل‌شده", data.summary.completed],
-    ["عدم مراجعه", data.summary.noShow],
-    ["رد خدمت", data.summary.rejected],
-    ["لغوشده", data.summary.cancelled],
-    ["منقضی‌شده", data.summary.expired],
-    ["در انتظار", data.summary.waiting],
-    ["در حال خدمت", data.summary.inService],
+    ["گزارش مدیریتی سوابق نوبت‌های درمانگاه"],
+    ["خلاصه وضعیت‌ها، عملکرد بخش‌ها و مشخصات فیلتر گزارش"],
+    ["زمان تهیه گزارش", generatedAt],
+    ["فیلترهای اعمال‌شده"],
+    ...filters.map((filter) => [filter]),
+    [],
+    ["خلاصه وضعیت نوبت‌ها"],
+    ["شاخص", "تعداد", "شاخص", "تعداد"],
+    ["کل نوبت‌ها", data.summary.total, "تکمیل‌شده", data.summary.completed],
+    ["در انتظار", data.summary.waiting, "در حال خدمت", data.summary.inService],
+    ["عدم مراجعه", data.summary.noShow, "رد خدمت", data.summary.rejected],
+    ["لغوشده", data.summary.cancelled, "منقضی‌شده", data.summary.expired],
     [],
     ["عملکرد بخش‌ها"],
-    ["بخش", "کل", "تکمیل‌شده", "عدم مراجعه", "رد خدمت", "لغوشده", "منقضی‌شده", "در انتظار", "در حال خدمت"],
+    ["نام بخش", "کل نوبت‌ها", "تکمیل‌شده", "در انتظار", "در حال خدمت", "عدم مراجعه", "رد خدمت", "لغوشده", "منقضی‌شده"],
     ...data.departments.map((item) => [
-      item.departmentName, item.total, item.completed, item.noShow, item.rejected,
-      item.cancelled, item.expired, item.waiting, item.inService
+      item.departmentName, item.total, item.completed, item.waiting, item.inService,
+      item.noShow, item.rejected, item.cancelled, item.expired
     ])
   ];
+
+  const departmentHeaderRow = 14;
+  const summaryOptions: WorksheetOptions = {
+    freezeRows: departmentHeaderRow + 1,
+    mergeCells: ["A1:I1", "A2:I2", "A4:I4", "A7:D7", "A14:I14"],
+    rowHeights: {
+      0: 34, 1: 25, 2: 25, 3: 25, 6: 29, 7: 25,
+      8: 32, 9: 30, 10: 30, 11: 30, 13: 29, 14: 34
+    },
+    styleForCell: (row, col) => {
+      if (row === 0) return 1;
+      if (row === 1) return 2;
+      if (row === 2) return col === 0 ? 3 : 4;
+      if (row === 3) return 5;
+      if (row >= 4 && row < 4 + filters.length) return 6;
+      if (row === 6 || row === 13) return 7;
+      if (row === 7 || row === departmentHeaderRow) return 8;
+      if (row >= 8 && row <= 11) return col % 2 === 0 ? 9 : 10;
+      if (row > departmentHeaderRow) return row % 2 === 0 ? 11 : 12;
+      return 0;
+    }
+  };
+
+  const ticketHeader = ["تاریخ شمسی", "شماره نوبت", "شماره مرحله", "بخش", "مرحله", "محل خدمت", "زمان صدور", "زمان پایان", "وضعیت", "نتیجه"];
   const ticketRows: CellValue[][] = [
-    ["تاریخ", "شماره نوبت", "شماره مرحله", "بخش", "مرحله فعلی", "محل خدمت", "زمان صدور", "زمان پایان", "وضعیت", "نتیجه"],
+    ticketHeader,
     ...data.tickets.map((ticket) => [
       formatPersianDate(ticket.serviceDate), ticket.ticketNumber, ticket.stageTicketNumber,
-      ticket.departmentName, ticket.stageName, ticket.servicePointName ?? "",
+      ticket.departmentName, ticket.stageName, ticket.servicePointName ?? "تعیین‌نشده",
       formatPersianDateTime(ticket.issuedAt), formatPersianDateTime(ticket.completedAt),
       statusLabel(ticket.status, ticket.completionOutcome), outcomeLabel(ticket.completionOutcome)
     ])
   ];
+  const ticketOptions: WorksheetOptions = {
+    headerRow: 0,
+    freezeRows: 1,
+    autoFilter: true,
+    rowHeights: { 0: 34 },
+    styleForCell: (row, col, value) => {
+      if (row === 0) return 8;
+      if (col === 1 || col === 2) return row % 2 === 0 ? 14 : 13;
+      if (col === 8) {
+        if (value === "تکمیل‌شده") return 15;
+        if (value === "در انتظار") return 16;
+        if (value === "در حال خدمت") return 17;
+        if (value === "لغوشده" || value === "منقضی‌شده" || value === "عدم مراجعه" || value === "رد خدمت") return 18;
+      }
+      return row % 2 === 0 ? 12 : 11;
+    }
+  };
 
   const files = [
     { name: "[Content_Types].xml", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -233,14 +301,54 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
 </Relationships>` },
     { name: "xl/styles.xml", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
+  <numFmts count="0"/>
+  <fonts count="5">
+    <font><sz val="10"/><name val="Tahoma"/><family val="2"/><color rgb="FF243247"/></font>
+    <font><b/><sz val="18"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font>
+    <font><b/><sz val="10"/><color rgb="FFDCE8FF"/><name val="Tahoma"/></font>
+    <font><sz val="9"/><color rgb="FF64748B"/><name val="Tahoma"/></font>
+    <font><b/><sz val="10"/><color rgb="FF243247"/><name val="Tahoma"/></font>
+  </fonts>
+  <fills count="8">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF173B67"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEAF1FB"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF4F7FC"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE8F1FF"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FFD9E2EF"/></left><right style="thin"><color rgb="FFD9E2EF"/></right><top style="thin"><color rgb="FFD9E2EF"/></top><bottom style="thin"><color rgb="FFD9E2EF"/></bottom><diagonal/></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="19">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>` },
-    { name: "xl/worksheets/sheet1.xml", content: worksheetXml(summaryRows, [30, 18, 18, 18, 18, 18, 18, 18, 18], false) },
-    { name: "xl/worksheets/sheet2.xml", content: worksheetXml(ticketRows, [18, 14, 14, 24, 22, 24, 24, 24, 18, 18]) }
+    { name: "xl/worksheets/sheet1.xml", content: worksheetXml(summaryRows, [25, 16, 25, 16, 19, 22, 19, 18, 18], summaryOptions) },
+    { name: "xl/worksheets/sheet2.xml", content: worksheetXml(ticketRows, [17, 14, 14, 23, 21, 23, 23, 23, 17, 18], ticketOptions) }
   ];
   const blob = zipStore(files);
   downloadBlob(blob, `گزارش-نوبت‌ها-${filenameDate}.xlsx`);
