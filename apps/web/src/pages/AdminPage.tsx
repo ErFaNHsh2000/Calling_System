@@ -31,8 +31,84 @@ function getClinicDate() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 function formatReportDate(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "short", timeStyle: "short" }) : "—";
+  return value ? new Date(value).toLocaleString("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "short", timeStyle: "short" }) : "—";
 }
+function getPersianDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+    timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric"
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)])) as { year: number; month: number; day: number };
+}
+
+function isoDateFromUtc(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function formatPersianServiceDate(value: string) {
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    timeZone: "UTC", year: "numeric", month: "long", day: "numeric"
+  }).format(new Date(`${value}T12:00:00Z`));
+}
+
+function PersianDatePicker({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [monthAnchor, setMonthAnchor] = useState(() => new Date(`${value || getClinicDate()}T12:00:00Z`));
+  const current = getPersianDateParts(monthAnchor);
+  const monthLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    timeZone: "UTC", year: "numeric", month: "long"
+  }).format(monthAnchor);
+  const firstOfMonth = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth(), 1, 12));
+  let firstDay = new Date(firstOfMonth);
+  for (let i = 0; i < 35 && getPersianDateParts(firstDay).day !== 1; i += 1) {
+    firstDay.setUTCDate(firstDay.getUTCDate() - 1);
+  }
+  const offset = (firstDay.getUTCDay() + 1) % 7;
+  const gridStart = new Date(firstDay);
+  gridStart.setUTCDate(gridStart.getUTCDate() - offset);
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setUTCDate(gridStart.getUTCDate() + index);
+    const parts = getPersianDateParts(date);
+    return { date, parts, iso: isoDateFromUtc(date), inMonth: parts.year === current.year && parts.month === current.month };
+  });
+  const selectedLabel = value ? formatPersianServiceDate(value) : "انتخاب تاریخ";
+  return (
+    <div className="admin-persian-date-field">
+      <span>{label}</span>
+      <button type="button" className="admin-persian-date-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => {
+        if (!open) setMonthAnchor(new Date(`${value || getClinicDate()}T12:00:00Z`));
+        setOpen((state) => !state);
+      }}>
+        <span>{selectedLabel}</span><span aria-hidden="true">▦</span>
+      </button>
+      {open && (
+        <div className="admin-persian-calendar" role="dialog" aria-label={`انتخاب ${label}`} dir="rtl">
+          <div className="admin-persian-calendar-header">
+            <button type="button" aria-label="ماه قبل" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 15, 12)))}>‹</button>
+            <strong>{monthLabel}</strong>
+            <button type="button" aria-label="ماه بعد" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 15, 12)))}>›</button>
+          </div>
+          <div className="admin-persian-calendar-grid admin-persian-calendar-weekdays">
+            {["ش", "ی", "د", "س", "چ", "پ", "ج"].map((day) => <span key={day}>{day}</span>)}
+          </div>
+          <div className="admin-persian-calendar-grid">
+            {days.map(({ parts, iso, inMonth }) => (
+              <button key={iso} type="button" className={[`admin-persian-calendar-day`, !inMonth ? "outside" : "", value === iso ? "selected" : ""].filter(Boolean).join(" ")}
+                disabled={!inMonth} onClick={() => { onChange(iso); setOpen(false); }}>
+                {new Intl.NumberFormat("fa-IR").format(parts.day)}
+              </button>
+            ))}
+          </div>
+          <div className="admin-persian-calendar-footer">
+            <button type="button" onClick={() => { const today = getClinicDate(); onChange(today); setMonthAnchor(new Date(`${today}T12:00:00Z`)); setOpen(false); }}>امروز</button>
+            <button type="button" onClick={() => setOpen(false)}>بستن</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function reportStatusLabel(status: ReportStatus) {
   return ({ waiting: "در انتظار", in_service: "در حال خدمت", completed: "تکمیل‌شده", cancelled: "لغوشده", expired: "منقضی‌شده" })[status];
 }
@@ -822,8 +898,8 @@ export default function AdminPage() {
             <section className="admin-panel-card admin-report-filters">
               <div className="admin-section-title"><div><h2>فیلتر گزارش‌ها</h2><p>بازه زمانی و محدوده موردنظر را انتخاب کنید.</p></div><button type="button" onClick={() => void loadReports(1)} disabled={reportLoading}>{reportLoading ? "در حال دریافت..." : "اعمال فیلترها"}</button></div>
               <div className="admin-report-filter-grid">
-                <label>از تاریخ<input type="date" value={reportFromDate} onChange={(e) => setReportFromDate(e.target.value)} /></label>
-                <label>تا تاریخ<input type="date" value={reportToDate} onChange={(e) => setReportToDate(e.target.value)} /></label>
+                <PersianDatePicker label="از تاریخ" value={reportFromDate} onChange={setReportFromDate} />
+                <PersianDatePicker label="تا تاریخ" value={reportToDate} onChange={setReportToDate} />
                 <label>بخش درمانگاه<select value={reportDepartmentId} onChange={(e) => { setReportDepartmentId(e.target.value); setReportServicePointId(""); }}><option value="">همه بخش‌ها</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>محل خدمت<select value={reportServicePointId} onChange={(e) => setReportServicePointId(e.target.value)}><option value="">همه محل‌ها</option>{servicePointOptions.filter((point) => !reportDepartmentId || departments.find((d) => d.id === Number(reportDepartmentId))?.stages.some((stage) => stage.servicePoints.some((sp) => sp.id === point.id))).map((point) => <option key={point.id} value={point.id}>{point.departmentName} · {point.name}</option>)}</select></label>
                 <label>وضعیت نوبت<select value={reportStatus} onChange={(e) => setReportStatus(e.target.value)}><option value="">همه وضعیت‌ها</option><option value="waiting">در انتظار</option><option value="in_service">در حال خدمت</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option><option value="expired">منقضی‌شده</option></select></label>
@@ -859,7 +935,7 @@ export default function AdminPage() {
                 <table className="admin-report-table admin-ticket-table">
                   <thead><tr><th>تاریخ</th><th>شماره</th><th>بخش</th><th>مرحله فعلی</th><th>محل خدمت</th><th>زمان صدور</th><th>وضعیت</th><th>جزئیات</th></tr></thead>
                   <tbody>{reportTickets.map((ticket) => <tr key={ticket.id}>
-                    <td>{new Date(`${ticket.serviceDate}T12:00:00`).toLocaleDateString("fa-IR")}</td>
+                    <td>{formatPersianServiceDate(ticket.serviceDate)}</td>
                     <td><strong>{ticket.ticketNumber.toLocaleString("fa-IR")}</strong></td>
                     <td>{ticket.departmentName}</td><td>{ticket.stageName}</td><td>{ticket.servicePointName ?? "—"}</td><td>{formatReportDate(ticket.issuedAt)}</td>
                     <td><span className={`admin-report-status status-${ticket.status}`}>{ticket.completionOutcome === "no_show" ? "عدم مراجعه" : ticket.completionOutcome === "rejected" ? "رد خدمت" : reportStatusLabel(ticket.status)}</span></td>
