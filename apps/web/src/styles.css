@@ -1563,3 +1563,7 @@ button, input, select, textarea { font-family: inherit; }
 .admin-persian-calendar-day.outside { visibility:hidden; }
 .admin-persian-calendar-day.selected { color:#fff; border-color:#0284c7; background:#0369a1; font-weight:800; }
 .admin-persian-calendar-footer { display:flex; justify-content:space-between; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--admin-border,#29384d); }
+
+
+/* Keep the global staff theme switch hidden in the admin workspace. */
+.theme-toggle[hidden] { display:none !important; }
