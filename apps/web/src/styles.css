@@ -293,6 +293,11 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Admin workspace */
 .admin-layout {
+  --admin-text: var(--app-text);
+  --admin-muted: var(--muted);
+  --admin-border: var(--border);
+  --admin-input: var(--input-bg);
+  --admin-card: var(--surface);
   min-height: 100vh;
   display: grid;
   grid-template-columns: 270px minmax(0, 1fr);
@@ -314,6 +319,9 @@ button, input, select, textarea { font-family: inherit; }
   backdrop-filter: blur(18px);
 }
 .admin-brand { display:flex; align-items:center; gap:12px; padding:4px 8px 28px; color:inherit; text-decoration:none; }
+.admin-theme-menu-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; margin:0 0 18px; padding:9px 12px; border:1px solid var(--border); border-radius:11px; color:var(--app-text); background:var(--surface-soft); font:inherit; font-size:12px; text-align:right; cursor:pointer; }
+.admin-theme-menu-toggle > span:first-child { width:25px; font-size:17px; text-align:center; }
+.admin-theme-menu-toggle small { margin-right:auto; color:var(--muted); font-size:10px; }
 .admin-brand > span:last-child, .admin-profile > span:last-child { display:flex; flex-direction:column; gap:4px; }
 .admin-brand strong { font-size:15px; direction:ltr; text-align:right; }
 .admin-brand small, .admin-profile small { color:var(--muted); font-size:11px; }
@@ -1385,6 +1393,22 @@ button, input, select, textarea { font-family: inherit; }
   font-weight:800;
 }
 .admin-report-table td { color:var(--admin-text,#e5edf8); }
+:root[data-theme="light"] .admin-report-table td { color:var(--app-text); }
+:root[data-theme="light"] .admin-report-table th { color:#42536a; background:#eaf0f7; }
+:root[data-theme="light"] .admin-report-table tbody tr:hover { background:rgb(59 130 246 / 7%); }
+:root[data-theme="light"] .admin-report-detail-modal { color:var(--app-text); background:#fff; }
+:root[data-theme="light"] .admin-report-detail-grid > div { background:#f4f7fb; }
+:root[data-theme="light"] .admin-persian-calendar { color:var(--app-text); background:#fff; }
+:root[data-theme="light"] .admin-persian-calendar button { color:var(--app-text); background:#f1f5f9; }
+:root[data-theme="light"] .admin-persian-calendar-day { background:transparent; }
+:root[data-theme="light"] .admin-persian-calendar-day.selected { color:#fff; background:#0369a1; }
+:root[data-theme="light"] .admin-report-detail-button,
+:root[data-theme="light"] .admin-report-pagination button { color:var(--app-text); background:#f1f5f9; }
+:root[data-theme="light"] .admin-report-status.status-completed { color:#166534; }
+:root[data-theme="light"] .admin-report-status.status-cancelled,
+:root[data-theme="light"] .admin-report-status.status-expired { color:#991b1b; }
+:root[data-theme="light"] .admin-report-status.status-waiting { color:#854d0e; }
+:root[data-theme="light"] .admin-report-status.status-in_service { color:#075985; }
 .admin-report-table tbody tr:hover { background:rgb(70 130 190 / 7%); }
 .admin-report-empty {
   padding:28px !important;
