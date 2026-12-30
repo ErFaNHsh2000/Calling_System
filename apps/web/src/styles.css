@@ -1678,39 +1678,58 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 
-/* Precise RTL icon alignment in the collapsed navigation rail. */
-.admin-layout.sidebar-collapsed .admin-nav button,
-.admin-layout.sidebar-collapsed .admin-sidebar-bottom button {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-  padding:9px 0;
-  text-align:center;
+/* Pixel-accurate centering for every control in the desktop collapsed rail.
+   Icons are removed from the flex flow and centered against the full hit target,
+   so hidden labels cannot shift them toward either side. */
+@media (min-width:761px) {
+  .admin-layout.sidebar-collapsed .admin-nav button,
+  .admin-layout.sidebar-collapsed .admin-sidebar-bottom button,
+  .admin-layout.sidebar-collapsed .admin-theme-menu-toggle {
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    padding:0;
+    text-align:center;
+  }
+
+  .admin-layout.sidebar-collapsed .admin-nav button .admin-nav-icon,
+  .admin-layout.sidebar-collapsed .admin-sidebar-bottom button .admin-nav-icon,
+  .admin-layout.sidebar-collapsed .admin-theme-menu-toggle .admin-theme-icon {
+    position:absolute;
+    top:50%;
+    left:50%;
+    right:auto;
+    bottom:auto;
+    display:grid;
+    place-items:center;
+    width:24px;
+    height:24px;
+    min-width:24px;
+    margin:0;
+    padding:0;
+    flex:none;
+    line-height:1;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+  }
+
+  .admin-layout.sidebar-collapsed .admin-nav button .admin-nav-copy,
+  .admin-layout.sidebar-collapsed .admin-nav button small,
+  .admin-layout.sidebar-collapsed .admin-sidebar-bottom button .admin-nav-copy,
+  .admin-layout.sidebar-collapsed .admin-theme-menu-toggle .admin-theme-label,
+  .admin-layout.sidebar-collapsed .admin-theme-menu-toggle small {
+    display:none !important;
+    max-width:0 !important;
+    width:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+
+  .admin-layout.sidebar-collapsed .admin-nav button.active::before {
+    right:-10px;
+  }
 }
-.admin-layout.sidebar-collapsed .admin-nav button .admin-nav-icon,
-.admin-layout.sidebar-collapsed .admin-sidebar-bottom button .admin-nav-icon {
-  display:block;
-  width:21px;
-  height:21px;
-  flex:0 0 21px;
-  margin:0;
-}
-.admin-layout.sidebar-collapsed .admin-theme-menu-toggle {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-}
-.admin-layout.sidebar-collapsed .admin-theme-icon {
-  width:25px;
-  height:25px;
-  flex:0 0 25px;
-  margin:0;
-  line-height:1;
-}
-.admin-sidebar-collapse svg { display:block; width:17px; height:17px; }
