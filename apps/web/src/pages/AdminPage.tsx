@@ -19,17 +19,19 @@ type User = {
 type UserDraft = { username: string; displayName: string; password: string; roleCode: string; servicePointIds: number[] };
 
 type ReportStatus = "waiting" | "in_service" | "completed" | "cancelled" | "expired";
-type ReportSummary = { total: number; waiting: number; inService: number; completed: number; cancelled: number; expired: number };
-type ReportDepartment = { departmentId: number; departmentName: string; total: number; waiting: number; inService: number; completed: number; cancelled: number; expired: number };
+type ReportSummary = { total: number; waiting: number; inService: number; completed: number; noShow: number; rejected: number; cancelled: number; expired: number };
+type ReportDepartment = { departmentId: number; departmentName: string; total: number; waiting: number; inService: number; completed: number; noShow: number; rejected: number; cancelled: number; expired: number };
 type ReportTicket = { id: number; serviceDate: string; ticketNumber: number; stageTicketNumber: number; status: ReportStatus; completionOutcome: string | null; issuedAt: string; completedAt: string | null; departmentName: string; stageName: string; servicePointName: string | null };
 type ReportEvent = { id: number; eventType: string; createdAt: string; fromStageName: string | null; toStageName: string | null; servicePointName: string | null; actorName: string | null; metadata: Record<string, unknown> | null };
 type ReportTicketDetail = { ticket: ReportTicket; events: ReportEvent[] };
 
 function getClinicDate() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 function formatReportDate(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" }) : "—";
+  return value ? new Date(value).toLocaleString("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "short", timeStyle: "short" }) : "—";
 }
 function reportStatusLabel(status: ReportStatus) {
   return ({ waiting: "در انتظار", in_service: "در حال خدمت", completed: "تکمیل‌شده", cancelled: "لغوشده", expired: "منقضی‌شده" })[status];
@@ -832,6 +834,8 @@ export default function AdminPage() {
             <div className="admin-report-stat-grid">
               <article className="admin-stat-card"><span className="admin-stat-icon">ن</span><small>کل نوبت‌ها</small><strong>{reportSummary ? reportSummary.total.toLocaleString("fa-IR") : "—"}</strong><em>در بازه انتخاب‌شده</em></article>
               <article className="admin-stat-card"><span className="admin-stat-icon">✓</span><small>تکمیل‌شده</small><strong>{reportSummary ? reportSummary.completed.toLocaleString("fa-IR") : "—"}</strong><em>خدمت انجام‌شده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">ن</span><small>عدم مراجعه</small><strong>{reportSummary ? reportSummary.noShow.toLocaleString("fa-IR") : "—"}</strong><em>فراخوان‌شده اما مراجعه‌نشده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">ر</span><small>رد خدمت</small><strong>{reportSummary ? reportSummary.rejected.toLocaleString("fa-IR") : "—"}</strong><em>نتیجه ردشده</em></article>
               <article className="admin-stat-card"><span className="admin-stat-icon">×</span><small>لغوشده</small><strong>{reportSummary ? reportSummary.cancelled.toLocaleString("fa-IR") : "—"}</strong><em>لغو ثبت‌شده</em></article>
               <article className="admin-stat-card"><span className="admin-stat-icon">⌛</span><small>منقضی‌شده</small><strong>{reportSummary ? reportSummary.expired.toLocaleString("fa-IR") : "—"}</strong><em>بسته‌شده در پایان روز</em></article>
               <article className="admin-stat-card"><span className="admin-stat-icon">…</span><small>در انتظار</small><strong>{reportSummary ? reportSummary.waiting.toLocaleString("fa-IR") : "—"}</strong><em>هنوز فراخوان نشده</em></article>
@@ -842,9 +846,9 @@ export default function AdminPage() {
               <div className="admin-section-title"><div><h2>عملکرد بخش‌ها</h2><p>تفکیک وضعیت نوبت‌ها در هر بخش</p></div></div>
               <div className="admin-report-table-wrap">
                 <table className="admin-report-table">
-                  <thead><tr><th>بخش</th><th>کل</th><th>تکمیل</th><th>لغو</th><th>انقضا</th><th>در انتظار</th><th>در حال خدمت</th></tr></thead>
-                  <tbody>{reportDepartments.map((item) => <tr key={item.departmentId}><td>{item.departmentName}</td><td>{item.total.toLocaleString("fa-IR")}</td><td>{item.completed.toLocaleString("fa-IR")}</td><td>{item.cancelled.toLocaleString("fa-IR")}</td><td>{item.expired.toLocaleString("fa-IR")}</td><td>{item.waiting.toLocaleString("fa-IR")}</td><td>{item.inService.toLocaleString("fa-IR")}</td></tr>)}
-                  {!reportDepartments.length && <tr><td colSpan={7} className="admin-report-empty">{reportLoading ? "در حال دریافت اطلاعات..." : "برای این فیلترها گزارشی ثبت نشده است."}</td>}</tbody>
+                  <thead><tr><th>بخش</th><th>کل</th><th>تکمیل</th><th>عدم مراجعه</th><th>رد خدمت</th><th>لغو</th><th>انقضا</th><th>در انتظار</th><th>در حال خدمت</th></tr></thead>
+                  <tbody>{reportDepartments.map((item) => <tr key={item.departmentId}><td>{item.departmentName}</td><td>{item.total.toLocaleString("fa-IR")}</td><td>{item.completed.toLocaleString("fa-IR")}</td><td>{item.noShow.toLocaleString("fa-IR")}</td><td>{item.rejected.toLocaleString("fa-IR")}</td><td>{item.cancelled.toLocaleString("fa-IR")}</td><td>{item.expired.toLocaleString("fa-IR")}</td><td>{item.waiting.toLocaleString("fa-IR")}</td><td>{item.inService.toLocaleString("fa-IR")}</td></tr>)}
+                  {!reportDepartments.length && <tr><td colSpan={9} className="admin-report-empty">{reportLoading ? "در حال دریافت اطلاعات..." : "برای این فیلترها گزارشی ثبت نشده است."}</td>}</tbody>
                 </table>
               </div>
             </section>
@@ -858,7 +862,7 @@ export default function AdminPage() {
                     <td>{new Date(`${ticket.serviceDate}T12:00:00`).toLocaleDateString("fa-IR")}</td>
                     <td><strong>{ticket.ticketNumber.toLocaleString("fa-IR")}</strong></td>
                     <td>{ticket.departmentName}</td><td>{ticket.stageName}</td><td>{ticket.servicePointName ?? "—"}</td><td>{formatReportDate(ticket.issuedAt)}</td>
-                    <td><span className={`admin-report-status status-${ticket.status}`}>{reportStatusLabel(ticket.status)}</span></td>
+                    <td><span className={`admin-report-status status-${ticket.status}`}>{ticket.completionOutcome === "no_show" ? "عدم مراجعه" : ticket.completionOutcome === "rejected" ? "رد خدمت" : reportStatusLabel(ticket.status)}</span></td>
                     <td><button type="button" className="admin-report-detail-button" onClick={() => void openReportTicket(ticket.id)}>مشاهده</button></td>
                   </tr>)}
                   {!reportTickets.length && <tr><td colSpan={8} className="admin-report-empty">{reportLoading ? "در حال دریافت سوابق..." : "نوبتی با این مشخصات پیدا نشد."}</td>}</tbody>
