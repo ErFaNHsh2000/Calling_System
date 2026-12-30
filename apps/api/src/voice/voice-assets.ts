@@ -1,6 +1,7 @@
 import { EdgeTTS } from "node-edge-tts";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const voiceDirectory = fileURLToPath(new URL("../../uploads/voice/", import.meta.url));
@@ -13,22 +14,30 @@ const voiceOptions = {
   timeout: 30000
 } as const;
 
+const inFlightAudio = new Map<string, Promise<void>>();
+let generationQueue: Promise<void> = Promise.resolve();
+
 function toPersianDigits(value: string | number): string {
   return String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!);
 }
 
 async function fileExists(path: string): Promise<boolean> {
   try {
-    await stat(path);
-    return true;
+    const info = await stat(path);
+    return info.isFile() && info.size > 0;
   } catch {
     return false;
   }
 }
 
-async function ensureAudio(relativePath: string, text: string): Promise<void> {
-  const audioPath = join(voiceDirectory, relativePath);
-  const metadataPath = `${audioPath}.json`;
+function isRateLimitError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\\b429\\b|too many requests|rate.?limit/i.test(message);
+}
+
+const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+async function generateAudio(audioPath: string, metadataPath: string, text: string): Promise<void> {
   await mkdir(dirname(audioPath), { recursive: true });
 
   if (await fileExists(audioPath) && await fileExists(metadataPath)) {
@@ -40,13 +49,65 @@ async function ensureAudio(relativePath: string, text: string): Promise<void> {
     }
   }
 
-  const temporaryAudioPath = `${audioPath}.tmp.mp3`;
-  const temporaryMetadataPath = `${metadataPath}.tmp`;
-  const tts = new EdgeTTS(voiceOptions);
-  await tts.ttsPromise(text, temporaryAudioPath);
-  await writeFile(temporaryMetadataPath, JSON.stringify({ text, voice: voiceOptions.voice, rate: voiceOptions.rate }, null, 2), "utf8");
-  await rename(temporaryAudioPath, audioPath);
-  await rename(temporaryMetadataPath, metadataPath);
+  // Each attempt gets a unique temporary path. This prevents simultaneous requests
+  // from moving or overwriting another request's in-progress audio file.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const temporaryAudioPath = `${audioPath}.${randomUUID()}.tmp.mp3`;
+    const temporaryMetadataPath = `${metadataPath}.${randomUUID()}.tmp`;
+
+    try {
+      const tts = new EdgeTTS(voiceOptions);
+      await tts.ttsPromise(text, temporaryAudioPath);
+
+      if (!(await fileExists(temporaryAudioPath))) {
+        throw new Error("TTS completed without creating the expected audio file.");
+      }
+
+      await writeFile(
+        temporaryMetadataPath,
+        JSON.stringify({ text, voice: voiceOptions.voice, rate: voiceOptions.rate }, null, 2),
+        "utf8"
+      );
+
+      await rename(temporaryAudioPath, audioPath);
+      await rename(temporaryMetadataPath, metadataPath);
+      return;
+    } catch (error) {
+      if (attempt >= 3 || !isRateLimitError(error)) throw error;
+
+      // Edge TTS can temporarily reject bursts with HTTP 429. Back off before retrying.
+      const delay = 1000 * 2 ** attempt;
+      console.warn(`TTS rate limited; retrying audio generation in ${delay}ms (attempt ${attempt + 2}/4).`);
+      await wait(delay);
+    } finally {
+      await Promise.all([
+        unlink(temporaryAudioPath).catch(() => undefined),
+        unlink(temporaryMetadataPath).catch(() => undefined)
+      ]);
+    }
+  }
+}
+
+async function ensureAudio(relativePath: string, text: string): Promise<void> {
+  const audioPath = join(voiceDirectory, relativePath);
+  const metadataPath = `${audioPath}.json`;
+
+  const existing = inFlightAudio.get(audioPath);
+  if (existing) {
+    await existing;
+    return;
+  }
+
+  // Serialize TTS requests globally to avoid sending bursts to the upstream service.
+  const task = generationQueue.then(() => generateAudio(audioPath, metadataPath, text));
+  inFlightAudio.set(audioPath, task);
+  generationQueue = task.catch(() => undefined);
+
+  try {
+    await task;
+  } finally {
+    if (inFlightAudio.get(audioPath) === task) inFlightAudio.delete(audioPath);
+  }
 }
 
 export async function ensureAnnouncementAudio(
