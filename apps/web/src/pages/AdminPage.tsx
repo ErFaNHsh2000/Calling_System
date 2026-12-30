@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { downloadReportWorkbook, type ReportExportData } from "../utils/report-export.js";
 
 const TOKEN_KEY = "calling-system-access-token";
 
@@ -187,6 +188,7 @@ export default function AdminPage() {
   const [reportError, setReportError] = useState("");
   const [selectedReportTicket, setSelectedReportTicket] = useState<ReportTicketDetail | null>(null);
   const [reportDetailLoading, setReportDetailLoading] = useState(false);
+  const [reportExportBusy, setReportExportBusy] = useState(false);
 
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
@@ -470,6 +472,113 @@ export default function AdminPage() {
       setReportError(reason instanceof Error ? reason.message : "دریافت گزارش‌ها ناموفق بود.");
     } finally {
       setReportLoading(false);
+    }
+  }
+
+
+  function reportExportFilenameDate() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
+
+  function reportExportFilters() {
+    return [
+      reportFromDate ? `از تاریخ: ${formatPersianServiceDate(reportFromDate)}` : "",
+      reportToDate ? `تا تاریخ: ${formatPersianServiceDate(reportToDate)}` : "",
+      reportDepartmentId ? `بخش: ${departments.find((item) => item.id === Number(reportDepartmentId))?.name ?? "—"}` : "همه بخش‌ها",
+      reportServicePointId ? `محل خدمت: ${servicePointOptions.find((item) => item.id === Number(reportServicePointId))?.name ?? "—"}` : "همه محل‌های خدمت",
+      reportStatus ? `وضعیت: ${reportStatusLabel(reportStatus as ReportStatus)}` : "همه وضعیت‌ها",
+      reportTicketNumber ? `شماره نوبت: ${reportTicketNumber}` : "همه شماره‌ها"
+    ].filter(Boolean);
+  }
+
+  function reportPrintHtml(data: ReportExportData) {
+    const escapeHtml = (value: unknown) => String(value ?? "—")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const statusText = (ticket: ReportExportData["tickets"][number]) =>
+      ticket.completionOutcome === "no_show" ? "عدم مراجعه" :
+      ticket.completionOutcome === "rejected" ? "رد خدمت" :
+      reportStatusLabel(ticket.status as ReportStatus);
+    const summaryRows = [
+      ["کل نوبت‌ها", data.summary.total], ["تکمیل‌شده", data.summary.completed],
+      ["عدم مراجعه", data.summary.noShow], ["رد خدمت", data.summary.rejected],
+      ["لغوشده", data.summary.cancelled], ["منقضی‌شده", data.summary.expired],
+      ["در انتظار", data.summary.waiting], ["در حال خدمت", data.summary.inService]
+    ];
+    const departmentRows = data.departments.map((item) => `<tr><td>${escapeHtml(item.departmentName)}</td><td>${item.total.toLocaleString("fa-IR")}</td><td>${item.completed.toLocaleString("fa-IR")}</td><td>${item.noShow.toLocaleString("fa-IR")}</td><td>${item.rejected.toLocaleString("fa-IR")}</td><td>${item.cancelled.toLocaleString("fa-IR")}</td><td>${item.expired.toLocaleString("fa-IR")}</td><td>${item.waiting.toLocaleString("fa-IR")}</td><td>${item.inService.toLocaleString("fa-IR")}</td></tr>`).join("");
+    const ticketRows = data.tickets.map((ticket) => `<tr>
+      <td>${escapeHtml(formatPersianServiceDate(ticket.serviceDate))}</td>
+      <td>${ticket.ticketNumber.toLocaleString("fa-IR")}</td>
+      <td>${escapeHtml(ticket.departmentName)}</td><td>${escapeHtml(ticket.stageName)}</td>
+      <td>${escapeHtml(ticket.servicePointName)}</td><td>${escapeHtml(formatReportDate(ticket.issuedAt))}</td>
+      <td>${escapeHtml(statusText(ticket))}</td>
+    </tr>`).join("");
+    const filters = reportExportFilters().map((item) => `<span>${escapeHtml(item)}</span>`).join("");
+    const generatedAt = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "long", timeStyle: "short" }).format(new Date());
+    return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش سوابق نوبت‌ها</title>
+      <style>
+        @font-face{font-family:ClinicIranSans;src:url('/fonts/IRANSansXFaNum-Regular.ttf') format('truetype');font-weight:400}
+        @font-face{font-family:ClinicIranSans;src:url('/fonts/IRANSansXFaNum-Bold.ttf') format('truetype');font-weight:700}
+        *{box-sizing:border-box}body{font-family:ClinicIranSans,Tahoma,sans-serif;color:#172033;margin:0;font-size:10px;direction:rtl}
+        h1{font-size:20px;margin:0 0 5px}h2{font-size:14px;margin:18px 0 8px}
+        .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1d4ed8;padding-bottom:12px}
+        .muted{color:#64748b;font-size:9px}.filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+        .filters span{border:1px solid #cbd5e1;border-radius:5px;padding:4px 7px}
+        .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
+        .metric{border:1px solid #cbd5e1;border-radius:6px;padding:7px}.metric strong{display:block;font-size:15px;margin-top:3px}
+        table{width:100%;border-collapse:collapse;table-layout:auto}th,td{border:1px solid #cbd5e1;padding:6px 5px;text-align:right;vertical-align:middle}
+        th{background:#eaf0ff;font-weight:700}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+        .footer{margin-top:12px;text-align:left;color:#64748b;font-size:8px}
+        @page{size:A4 landscape;margin:12mm 10mm 16mm;@bottom-center{content:"صفحه " counter(page) " از " counter(pages);font-family:ClinicIranSans;font-size:9px;color:#64748b}}
+        @media screen{body{padding:18px}.print-action{position:sticky;top:0;margin:0 0 12px;padding:9px 15px;border:0;border-radius:7px;background:#1d4ed8;color:#fff;font:inherit;cursor:pointer}}
+        @media print{.print-action{display:none}}
+      </style></head><body>
+      <button class="print-action" onclick="window.print()">چاپ / ذخیره به‌صورت PDF</button>
+      <header class="header"><div><h1>گزارش سوابق نوبت‌های درمانگاه</h1><div class="muted">گزارش آماری و فهرست کامل نوبت‌های منطبق با فیلترها</div></div><div class="muted">زمان تهیه: ${escapeHtml(generatedAt)}<br>تعداد رکوردها: ${data.total.toLocaleString("fa-IR")}</div></header>
+      <div class="filters">${filters}</div>
+      <h2>خلاصه وضعیت نوبت‌ها</h2><div class="summary">${summaryRows.map(([label,value])=>`<div class="metric">${label}<strong>${Number(value).toLocaleString("fa-IR")}</strong></div>`).join("")}</div>
+      <h2>عملکرد بخش‌ها</h2><table><thead><tr><th>بخش</th><th>کل</th><th>تکمیل</th><th>عدم مراجعه</th><th>رد خدمت</th><th>لغو</th><th>انقضا</th><th>در انتظار</th><th>در حال خدمت</th></tr></thead><tbody>${departmentRows || '<tr><td colspan="9">داده‌ای ثبت نشده است.</td></tr>'}</tbody></table>
+      <h2>فهرست کامل سوابق نوبت‌ها</h2><table><thead><tr><th>تاریخ</th><th>شماره</th><th>بخش</th><th>مرحله</th><th>محل خدمت</th><th>زمان صدور</th><th>وضعیت</th></tr></thead><tbody>${ticketRows || '<tr><td colspan="7">نوبتی با این فیلترها پیدا نشد.</td></tr>'}</tbody></table>
+      <div class="footer">این گزارش به‌صورت خودکار از سامانه صف و فراخوان درمانگاه تولید شده است.</div>
+      <script>window.addEventListener('load',()=>{const ready=document.fonts?.ready??Promise.resolve();ready.then(()=>setTimeout(()=>window.print(),350));});window.addEventListener('afterprint',()=>window.close());</script>
+      </body></html>`;
+  }
+
+  async function exportReportExcel() {
+    setReportExportBusy(true);
+    setReportError("");
+    try {
+      const query = reportQuery(true);
+      const data = await request(`/api/admin/reports/export-data?${query}`) as ReportExportData;
+      downloadReportWorkbook(data, reportExportFilenameDate());
+    } catch (reason) {
+      setReportError(reason instanceof Error ? reason.message : "ساخت فایل Excel ناموفق بود.");
+    } finally {
+      setReportExportBusy(false);
+    }
+  }
+
+  async function exportReportPdf() {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setReportError("پنجره خروجی PDF مسدود شد. اجازه بازشدن پنجره‌های جدید را برای این سامانه فعال کنید.");
+      return;
+    }
+    printWindow.document.write("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><title>در حال آماده‌سازی گزارش</title><body style='font-family:Tahoma;padding:32px'>در حال آماده‌سازی فایل PDF...</body></html>");
+    printWindow.document.close();
+    setReportExportBusy(true);
+    setReportError("");
+    try {
+      const query = reportQuery(true);
+      const data = await request(`/api/admin/reports/export-data?${query}`) as ReportExportData;
+      printWindow.document.open();
+      printWindow.document.write(reportPrintHtml(data));
+      printWindow.document.close();
+    } catch (reason) {
+      printWindow.close();
+      setReportError(reason instanceof Error ? reason.message : "آماده‌سازی PDF ناموفق بود.");
+    } finally {
+      setReportExportBusy(false);
     }
   }
 
@@ -973,7 +1082,7 @@ export default function AdminPage() {
             </section>
 
             <section className="admin-panel-card">
-              <div className="admin-section-title"><div><h2>سوابق نوبت‌ها</h2><p>{reportTotal.toLocaleString("fa-IR")} رکورد مطابق فیلترها</p></div><span className="admin-report-page-label">صفحه {reportPage.toLocaleString("fa-IR")} از {reportTotalPages.toLocaleString("fa-IR")}</span></div>
+              <div className="admin-section-title"><div><h2>سوابق نوبت‌ها</h2><p>{reportTotal.toLocaleString("fa-IR")} رکورد مطابق فیلترها</p></div><div className="admin-report-export-actions"><button type="button" onClick={() => void exportReportExcel()} disabled={reportExportBusy || reportLoading}>{reportExportBusy ? "در حال آماده‌سازی..." : "دریافت Excel"}</button><button type="button" onClick={() => void exportReportPdf()} disabled={reportExportBusy || reportLoading}>دریافت PDF</button><span className="admin-report-page-label">صفحه {reportPage.toLocaleString("fa-IR")} از {reportTotalPages.toLocaleString("fa-IR")}</span></div></div>
               <div className="admin-report-table-wrap">
                 <table className="admin-report-table admin-ticket-table">
                   <thead><tr><th>تاریخ</th><th>شماره</th><th>بخش</th><th>مرحله فعلی</th><th>محل خدمت</th><th>زمان صدور</th><th>وضعیت</th><th>جزئیات</th></tr></thead>
