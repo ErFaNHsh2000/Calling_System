@@ -551,7 +551,7 @@ export default function AdminPage() {
     try {
       const query = reportQuery(true);
       const data = await request(`/api/admin/reports/export-data?${query}`) as ReportExportData;
-      downloadReportWorkbook(data, reportExportFilenameDate());
+      downloadReportWorkbook(data, reportExportFilenameDate(), reportExportFilters());
     } catch (reason) {
       setReportError(reason instanceof Error ? reason.message : "ساخت فایل Excel ناموفق بود.");
     } finally {
