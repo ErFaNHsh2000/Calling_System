@@ -104,6 +104,7 @@ function worksheetXml(rows: CellValue[][], widths: number[], options: WorksheetO
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetPr><pageSetUpPr fitToPage="1" autoPageBreaks="0"/></sheetPr>
   <sheetViews><sheetView rightToLeft="1" showGridLines="0" zoomScale="90" workbookViewId="0">${pane}</sheetView></sheetViews>
   <sheetFormatPr defaultRowHeight="22"/>
   <cols>${cols}</cols><sheetData>${rowXml}</sheetData>${mergeXml}${filterXml}
@@ -240,6 +241,7 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
     autoFilter: true,
     mergeCells: [
       "A1:I1", "A2:I2", "A4:I4",
+      ...filters.map((_, index) => `A${filterStartRow + index + 1}:I${filterStartRow + index + 1}`),
       `A${summarySectionRow + 1}:D${summarySectionRow + 1}`,
       `A${departmentSectionRow + 1}:I${departmentSectionRow + 1}`
     ],
