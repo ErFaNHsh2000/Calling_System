@@ -125,6 +125,7 @@ const NAV_ITEMS = [
 
 export default function AdminPage() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
+  const [adminTheme, setAdminTheme] = useState<"dark" | "light">(() => localStorage.getItem("calling-system-theme") === "light" ? "light" : "dark");
   const [username, setUsername] = useState("clinicadmin");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -218,6 +219,18 @@ export default function AdminPage() {
       setBusy(false);
     }
   }, [request, token]);
+
+  useEffect(() => {
+    const globalThemeButton = document.querySelector<HTMLButtonElement>(".app-root > .theme-toggle");
+    if (globalThemeButton) globalThemeButton.hidden = true;
+    return () => { if (globalThemeButton) globalThemeButton.hidden = false; };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = adminTheme;
+    document.documentElement.style.colorScheme = adminTheme;
+    localStorage.setItem("calling-system-theme", adminTheme);
+  }, [adminTheme]);
 
   useEffect(() => {
     if (!token) return;
@@ -637,6 +650,11 @@ export default function AdminPage() {
           <span className="admin-brand-mark">CS</span>
           <span><strong>Calling System</strong><small>مدیریت درمانگاه</small></span>
         </a>
+        <button type="button" className="admin-theme-menu-toggle" onClick={() => setAdminTheme((theme) => theme === "dark" ? "light" : "dark")} aria-label={adminTheme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}>
+          <span aria-hidden="true">{adminTheme === "dark" ? "☀" : "☾"}</span>
+          <span>{adminTheme === "dark" ? "حالت روشن" : "حالت تاریک"}</span>
+          <small>{adminTheme === "dark" ? "تغییر پوسته" : "تغییر پوسته"}</small>
+        </button>
         <div className="admin-nav-label">مدیریت</div>
         <nav className="admin-nav" aria-label="منوی مدیریت">
           {NAV_ITEMS.map((item, index) => (
