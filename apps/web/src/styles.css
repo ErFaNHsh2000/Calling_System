@@ -1328,3 +1328,197 @@ button, input, select, textarea { font-family: inherit; }
     aspect-ratio:4 / 3;
   }
 }
+
+
+/* Admin reporting and ticket history */
+.admin-report-filters { margin-bottom:18px; }
+.admin-report-filter-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin-top:18px;
+}
+.admin-report-filter-grid label {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  color:var(--admin-muted,#9aa9bd);
+  font-size:13px;
+  font-weight:700;
+}
+.admin-report-filter-grid input,
+.admin-report-filter-grid select {
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:9px 12px;
+  border:1px solid var(--admin-border,#29384d);
+  border-radius:10px;
+  color:var(--admin-text,#edf4ff);
+  background:var(--admin-input,#101d30);
+  font:inherit;
+}
+.admin-report-stat-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin-bottom:18px;
+}
+.admin-report-stat-grid .admin-stat-card { min-width:0; }
+.admin-report-table-wrap { width:100%; overflow-x:auto; }
+.admin-report-table {
+  width:100%;
+  min-width:760px;
+  border-collapse:collapse;
+  text-align:right;
+  font-size:13px;
+}
+.admin-report-table th,
+.admin-report-table td {
+  padding:13px 12px;
+  border-bottom:1px solid var(--admin-border,#26364b);
+  white-space:nowrap;
+}
+.admin-report-table th {
+  color:var(--admin-muted,#9aa9bd);
+  background:rgb(125 160 200 / 5%);
+  font-weight:800;
+}
+.admin-report-table td { color:var(--admin-text,#e5edf8); }
+.admin-report-table tbody tr:hover { background:rgb(70 130 190 / 7%); }
+.admin-report-empty {
+  padding:28px !important;
+  color:var(--admin-muted,#9aa9bd) !important;
+  text-align:center;
+}
+.admin-report-status {
+  display:inline-flex;
+  align-items:center;
+  padding:5px 9px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:800;
+}
+.admin-report-status.status-completed { color:#86efac; background:rgb(34 197 94 / 12%); }
+.admin-report-status.status-cancelled,
+.admin-report-status.status-expired { color:#fca5a5; background:rgb(239 68 68 / 12%); }
+.admin-report-status.status-waiting { color:#fcd34d; background:rgb(245 158 11 / 12%); }
+.admin-report-status.status-in_service { color:#7dd3fc; background:rgb(14 165 233 / 12%); }
+.admin-report-detail-button {
+  padding:6px 11px;
+  border:1px solid var(--admin-border,#33445b);
+  border-radius:8px;
+  color:var(--admin-text,#eaf2ff);
+  background:rgb(100 150 210 / 8%);
+  font:inherit;
+  cursor:pointer;
+}
+.admin-report-page-label { color:var(--admin-muted,#9aa9bd); font-size:12px; }
+.admin-report-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  padding-top:16px;
+  color:var(--admin-muted,#9aa9bd);
+  font-size:13px;
+}
+.admin-report-pagination button {
+  padding:8px 14px;
+  border:1px solid var(--admin-border,#33445b);
+  border-radius:9px;
+  color:var(--admin-text,#eaf2ff);
+  background:transparent;
+  font:inherit;
+  cursor:pointer;
+}
+.admin-report-pagination button:disabled { opacity:.4; cursor:not-allowed; }
+.admin-report-modal-backdrop {
+  position:fixed;
+  z-index:1200;
+  inset:0;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  background:rgb(1 8 20 / 78%);
+  backdrop-filter:blur(7px);
+}
+.admin-report-detail-modal {
+  width:min(900px,100%);
+  max-height:min(88vh,900px);
+  overflow:auto;
+  padding:clamp(18px,3vw,30px);
+  border:1px solid var(--admin-border,#34445a);
+  border-radius:18px;
+  color:var(--admin-text,#edf4ff);
+  background:var(--admin-card,#101c2d);
+  box-shadow:0 25px 80px rgb(0 0 0 / 45%);
+}
+.admin-report-detail-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin:20px 0 26px;
+}
+.admin-report-detail-grid > div {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:13px;
+  border:1px solid var(--admin-border,#29384d);
+  border-radius:11px;
+  background:rgb(120 160 210 / 5%);
+}
+.admin-report-detail-grid small,
+.admin-report-timeline small { color:var(--admin-muted,#9aa9bd); font-size:11px; }
+.admin-report-detail-grid strong { font-size:13px; }
+.admin-report-detail-modal h3 { margin:0 0 16px; font-size:16px; }
+.admin-report-timeline {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  margin:0;
+  padding:0 14px 0 0;
+  list-style:none;
+}
+.admin-report-timeline::before {
+  position:absolute;
+  top:8px;
+  right:5px;
+  bottom:12px;
+  width:2px;
+  background:var(--admin-border,#34445a);
+  content:"";
+}
+.admin-report-timeline li {
+  position:relative;
+  display:flex;
+  gap:14px;
+  padding:0 0 20px;
+}
+.admin-report-timeline-dot {
+  position:absolute;
+  top:5px;
+  right:-13px;
+  z-index:1;
+  width:10px;
+  height:10px;
+  border:2px solid #60a5fa;
+  border-radius:50%;
+  background:var(--admin-card,#101c2d);
+}
+.admin-report-timeline li > div { display:flex; flex-direction:column; gap:5px; }
+.admin-report-timeline strong { font-size:14px; }
+.admin-report-timeline p { margin:0; color:var(--admin-muted,#9aa9bd); font-size:12px; }
+@media(max-width:900px) {
+  .admin-report-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-report-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:560px) {
+  .admin-report-filter-grid,
+  .admin-report-stat-grid,
+  .admin-report-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .admin-report-modal-backdrop { padding:8px; }
+  .admin-report-detail-modal { max-height:94vh; padding:15px; }
+}
