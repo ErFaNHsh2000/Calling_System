@@ -380,28 +380,29 @@ router.post(
         return;
       }
 
-      const [activeTickets] = await connection.execute<QueueTicketRow[]>(
-        `SELECT id, ticket_number, stage_ticket_number
-         FROM tickets
-         WHERE assigned_service_point_id = ? AND status = 'in_service'
-         LIMIT 1 FOR UPDATE`,
-        [servicePointId]
-      );
-      if (activeTickets[0]) {
-        await connection.rollback();
-        response.status(409).json({
-          error: "CURRENT_TICKET_MUST_BE_FINISHED",
-          message: "ابتدا وضعیت نوبت در حال خدمت را مشخص کنید."
-        });
-        return;
-      }
-
       const serviceDay = await getOpenServiceDay(connection);
       if (!serviceDay) {
         await connection.rollback();
         response.status(409).json({
           error: "SERVICE_DAY_CLOSED",
           message: "روز کاری فعلی بسته شده است."
+        });
+        return;
+      }
+
+      const [activeTickets] = await connection.execute<QueueTicketRow[]>(
+        `SELECT id, ticket_number, stage_ticket_number
+         FROM tickets
+         WHERE service_day_id = ? AND assigned_service_point_id = ?
+           AND status = 'in_service'
+         LIMIT 1 FOR UPDATE`,
+        [serviceDay.id, servicePointId]
+      );
+      if (activeTickets[0]) {
+        await connection.rollback();
+        response.status(409).json({
+          error: "CURRENT_TICKET_MUST_BE_FINISHED",
+          message: "ابتدا وضعیت نوبت در حال خدمت را مشخص کنید."
         });
         return;
       }
