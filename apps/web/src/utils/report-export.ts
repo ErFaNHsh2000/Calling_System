@@ -65,7 +65,7 @@ function columnName(index: number): string {
   return result;
 }
 
-function worksheetXml(rows: CellValue[][], widths: number[]): string {
+function worksheetXml(rows: CellValue[][], widths: number[], enableFilter = true): string {
   const rowXml = rows.map((row, rowIndex) => {
     const cells = row.map((value, columnIndex) => {
       if (value === null || value === undefined || value === "") return "";
@@ -79,10 +79,11 @@ function worksheetXml(rows: CellValue[][], widths: number[]): string {
     return `<row r="${rowIndex + 1}">${cells}</row>`;
   }).join("");
   const cols = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("");
+  const filterXml = enableFilter ? `<autoFilter ref="A1:${columnName(Math.max(0, widths.length - 1))}${Math.max(1, rows.length)}"/>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
-  <cols>${cols}</cols><sheetData>${rowXml}</sheetData><autoFilter ref="A1:${columnName(Math.max(0, widths.length - 1))}${Math.max(1, rows.length)}"/>
+  <cols>${cols}</cols><sheetData>${rowXml}</sheetData>${filterXml}
 </worksheet>`;
 }
 
@@ -151,9 +152,31 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export function downloadReportWorkbook(data: ReportExportData, filenameDate: string) {
+
+function formatPersianDate(value: string): string {
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date(`${value}T12:00:00Z`));
+}
+function formatPersianDateTime(value: string | null): string {
+  return value ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    timeZone: "Asia/Tehran", dateStyle: "short", timeStyle: "short"
+  }).format(new Date(value)) : "";
+}
+function statusLabel(status: string, outcome: string | null): string {
+  if (outcome === "no_show") return "عدم مراجعه";
+  if (outcome === "rejected") return "رد خدمت";
+  return ({ waiting: "در انتظار", in_service: "در حال خدمت", completed: "تکمیل‌شده", cancelled: "لغوشده", expired: "منقضی‌شده" } as Record<string, string>)[status] ?? status;
+}
+function outcomeLabel(outcome: string | null): string {
+  return ({ served: "خدمت انجام‌شده", no_show: "عدم مراجعه", rejected: "رد خدمت", unspecified: "نامشخص" } as Record<string, string>)[outcome ?? ""] ?? "";
+}
+export function downloadReportWorkbook(data: ReportExportData, filenameDate: string, filters: string[] = []) {
+  const generatedAt = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "long", timeStyle: "short" }).format(new Date());
   const summaryRows: CellValue[][] = [
     ["گزارش آماری نوبت‌های درمانگاه"],
+    ["زمان تهیه", generatedAt],
+    ...filters.map((filter) => ["فیلتر", filter]),
     ["تعداد کل نوبت‌ها", data.summary.total],
     ["تکمیل‌شده", data.summary.completed],
     ["عدم مراجعه", data.summary.noShow],
@@ -173,9 +196,9 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
   const ticketRows: CellValue[][] = [
     ["تاریخ", "شماره نوبت", "شماره مرحله", "بخش", "مرحله فعلی", "محل خدمت", "زمان صدور", "زمان پایان", "وضعیت", "نتیجه"],
     ...data.tickets.map((ticket) => [
-      ticket.serviceDate, ticket.ticketNumber, ticket.stageTicketNumber,
+      formatPersianDate(ticket.serviceDate), ticket.ticketNumber, ticket.stageTicketNumber,
       ticket.departmentName, ticket.stageName, ticket.servicePointName ?? "",
-      ticket.issuedAt, ticket.completedAt ?? "", ticket.status, ticket.completionOutcome ?? ""
+      formatPersianDateTime(ticket.issuedAt), formatPersianDateTime(ticket.completedAt),\n      statusLabel(ticket.status, ticket.completionOutcome), outcomeLabel(ticket.completionOutcome)
     ])
   ];
 
@@ -210,7 +233,7 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
 </styleSheet>` },
-    { name: "xl/worksheets/sheet1.xml", content: worksheetXml(summaryRows, [30, 18, 18, 18, 18, 18, 18, 18, 18]) },
+    { name: "xl/worksheets/sheet1.xml", content: worksheetXml(summaryRows, [30, 18, 18, 18, 18, 18, 18, 18, 18], false) },
     { name: "xl/worksheets/sheet2.xml", content: worksheetXml(ticketRows, [18, 14, 14, 24, 22, 24, 24, 24, 18, 18]) }
   ];
   const blob = zipStore(files);
