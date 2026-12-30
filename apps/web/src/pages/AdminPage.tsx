@@ -123,6 +123,18 @@ const NAV_ITEMS = [
   { id: "settings", label: "تنظیمات سیستم", hint: "تنظیمات عمومی" }
 ];
 
+function AdminNavIcon({ id }: { id: string }) {
+  const paths: Record<string, string> = {
+    dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z",
+    departments: "M3 21h18 M5 21V7l7-4 7 4v14 M9 21v-6h6v6 M9 9h.01 M15 9h.01",
+    display: "M3 4h18v13H3z M8 21h8 M12 17v4 M7 8h10 M7 12h6",
+    users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M17 11h6",
+    reports: "M4 19V5 M4 19h17 M8 15l3-4 3 2 5-7 M17 6h2v2",
+    settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1z"
+  };
+  return <svg className="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[id] ?? paths.dashboard} /></svg>;
+}
+
 export default function AdminPage() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
   const [adminTheme, setAdminTheme] = useState<"dark" | "light">(() => localStorage.getItem("calling-system-theme") === "light" ? "light" : "dark");
@@ -131,6 +143,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [activeSection, setActiveSection] = useState("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [displayName, setDisplayName] = useState("مدیر سیستم");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [displayGroups, setDisplayGroups] = useState<DisplayGroup[]>([]);
@@ -646,43 +660,55 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="admin-layout">
-      <aside className="admin-sidebar">
-        <a className="admin-brand" href="/operator">
-          <span className="admin-brand-mark">CS</span>
-          <span><strong>Calling System</strong><small>مدیریت درمانگاه</small></span>
-        </a>
-        <button type="button" className="admin-theme-menu-toggle" onClick={() => setAdminTheme((theme) => theme === "dark" ? "light" : "dark")} aria-label={adminTheme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}>
-          <span aria-hidden="true">{adminTheme === "dark" ? "☀" : "☾"}</span>
-          <span>{adminTheme === "dark" ? "حالت روشن" : "حالت تاریک"}</span>
-          <small>{adminTheme === "dark" ? "تغییر پوسته" : "تغییر پوسته"}</small>
+    <main className={`admin-layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-mobile-menu-open={mobileMenuOpen}>
+      {mobileMenuOpen && <button type="button" className="admin-sidebar-backdrop" aria-label="بستن منو" onClick={() => setMobileMenuOpen(false)} />}
+      <aside className={`admin-sidebar${mobileMenuOpen ? " is-mobile-open" : ""}`}>
+        <div className="admin-sidebar-head">
+          <a className="admin-brand" href="/operator" title="Calling System">
+            <span className="admin-brand-mark">CS</span>
+            <span className="admin-brand-copy"><strong>Calling System</strong><small>مدیریت درمانگاه</small></span>
+          </a>
+          <button type="button" className="admin-sidebar-collapse" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "باز کردن منو" : "جمع کردن منو"} title={sidebarCollapsed ? "باز کردن منو" : "جمع کردن منو"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={sidebarCollapsed ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} /></svg>
+          </button>
+          <button type="button" className="admin-sidebar-mobile-close" onClick={() => setMobileMenuOpen(false)} aria-label="بستن منو">×</button>
+        </div>
+        <button type="button" className="admin-theme-menu-toggle" onClick={() => setAdminTheme((theme) => theme === "dark" ? "light" : "dark")} aria-label={adminTheme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={adminTheme === "dark" ? "حالت روشن" : "حالت تاریک"}>
+          <span className="admin-theme-icon" aria-hidden="true">{adminTheme === "dark" ? "☀" : "☾"}</span>
+          <span className="admin-theme-label">{adminTheme === "dark" ? "حالت روشن" : "حالت تاریک"}</span>
+          <small>تغییر پوسته</small>
         </button>
         <div className="admin-nav-label">مدیریت</div>
         <nav className="admin-nav" aria-label="منوی مدیریت">
-          {NAV_ITEMS.map((item, index) => (
+          {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               className={activeSection === item.id ? "active" : ""}
-              onClick={() => setActiveSection(item.id)}
+              onClick={() => { setActiveSection(item.id); setMobileMenuOpen(false); }}
               aria-current={activeSection === item.id ? "page" : undefined}
+              title={item.label}
             >
-              <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
-              <span>{item.label}</span>
+              <AdminNavIcon id={item.id} />
+              <span className="admin-nav-copy">{item.label}</span>
               {!["dashboard", "departments", "service-points", "users", "display", "reports"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
-          <button type="button" onClick={() => void logout()}>خروج از حساب</button>
+          <button type="button" onClick={() => void logout()} title="خروج از حساب">
+            <svg className="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5 M15 12H3 M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+            <span className="admin-nav-copy">خروج از حساب</span>
+          </button>
         </div>
       </aside>
 
       <section className="admin-main">
         <header className="admin-topbar">
-          <div>
-            <span className="admin-breadcrumb">مدیریت درمانگاه / {currentNav.label}</span>
-            <h1>{currentNav.label}</h1>
+          <div className="admin-topbar-heading">
+            <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileMenuOpen(true)} aria-label="باز کردن منو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
+            <div><span className="admin-breadcrumb">مدیریت درمانگاه / {currentNav.label}</span>
+            <h1>{currentNav.label}</h1></div>
           </div>
           <div className="admin-profile">
             <span className="admin-avatar">{displayName.slice(0, 1)}</span>
