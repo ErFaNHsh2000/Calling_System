@@ -144,6 +144,14 @@ export default function DisplayPage() {
   const currentSlide = slides[currentSlideIndex] ?? slides[0];
 
   const startDisplay = async () => {
+    // Request fullscreen directly from the user's tap. Android TV browsers may deny this.
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (error) {
+      console.warn("Fullscreen request was not accepted by this browser:", error);
+    }
     // A successful media play inside this tap unlocks subsequent announcement playback in supported Android browsers.
     const sampleRate = 8000;
     const sampleCount = 800;
