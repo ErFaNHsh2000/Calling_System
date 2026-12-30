@@ -669,7 +669,7 @@ export default function AdminPage() {
             <span className="admin-brand-copy"><strong>Calling System</strong><small>مدیریت درمانگاه</small></span>
           </a>
           <button type="button" className="admin-sidebar-collapse" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "باز کردن منو" : "جمع کردن منو"} title={sidebarCollapsed ? "باز کردن منو" : "جمع کردن منو"}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={sidebarCollapsed ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} /></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={sidebarCollapsed ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg>
           </button>
           <button type="button" className="admin-sidebar-mobile-close" onClick={() => setMobileMenuOpen(false)} aria-label="بستن منو">×</button>
         </div>
