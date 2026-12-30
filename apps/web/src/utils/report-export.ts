@@ -203,7 +203,8 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
     ...data.tickets.map((ticket) => [
       formatPersianDate(ticket.serviceDate), ticket.ticketNumber, ticket.stageTicketNumber,
       ticket.departmentName, ticket.stageName, ticket.servicePointName ?? "",
-      formatPersianDateTime(ticket.issuedAt), formatPersianDateTime(ticket.completedAt),\n      statusLabel(ticket.status, ticket.completionOutcome), outcomeLabel(ticket.completionOutcome)
+      formatPersianDateTime(ticket.issuedAt), formatPersianDateTime(ticket.completedAt),
+      statusLabel(ticket.status, ticket.completionOutcome), outcomeLabel(ticket.completionOutcome)
     ])
   ];
 
