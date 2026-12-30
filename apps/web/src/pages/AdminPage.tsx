@@ -865,7 +865,7 @@ export default function AdminPage() {
                     <td><span className={`admin-report-status status-${ticket.status}`}>{ticket.completionOutcome === "no_show" ? "عدم مراجعه" : ticket.completionOutcome === "rejected" ? "رد خدمت" : reportStatusLabel(ticket.status)}</span></td>
                     <td><button type="button" className="admin-report-detail-button" onClick={() => void openReportTicket(ticket.id)}>مشاهده</button></td>
                   </tr>)}
-                  {!reportTickets.length && <tr><td colSpan={8} className="admin-report-empty">{reportLoading ? "در حال دریافت سوابق..." : "نوبتی با این مشخصات پیدا نشد."}</td>}</tbody>
+                  {!reportTickets.length && <tr><td colSpan={8} className="admin-report-empty">{reportLoading ? "در حال دریافت سوابق..." : "نوبتی با این مشخصات پیدا نشد."}</td></tr>}</tbody>
                 </table>
               </div>
               <div className="admin-report-pagination"><button type="button" onClick={() => void loadReports(reportPage - 1)} disabled={reportLoading || reportPage <= 1}>صفحه قبل</button><span>{reportPage.toLocaleString("fa-IR")} / {reportTotalPages.toLocaleString("fa-IR")}</span><button type="button" onClick={() => void loadReports(reportPage + 1)} disabled={reportLoading || reportPage >= reportTotalPages}>صفحه بعد</button></div>
