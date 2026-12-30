@@ -1676,3 +1676,41 @@ button, input, select, textarea { font-family: inherit; }
 @media (prefers-reduced-motion:reduce) {
   .admin-layout, .admin-sidebar, .admin-brand-copy, .admin-nav-copy { transition:none !important; }
 }
+
+
+/* Precise RTL icon alignment in the collapsed navigation rail. */
+.admin-layout.sidebar-collapsed .admin-nav button,
+.admin-layout.sidebar-collapsed .admin-sidebar-bottom button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:9px 0;
+  text-align:center;
+}
+.admin-layout.sidebar-collapsed .admin-nav button .admin-nav-icon,
+.admin-layout.sidebar-collapsed .admin-sidebar-bottom button .admin-nav-icon {
+  display:block;
+  width:21px;
+  height:21px;
+  flex:0 0 21px;
+  margin:0;
+}
+.admin-layout.sidebar-collapsed .admin-theme-menu-toggle {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.admin-layout.sidebar-collapsed .admin-theme-icon {
+  width:25px;
+  height:25px;
+  flex:0 0 25px;
+  margin:0;
+  line-height:1;
+}
+.admin-sidebar-collapse svg { display:block; width:17px; height:17px; }
