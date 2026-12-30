@@ -136,7 +136,12 @@ function zipStore(files: Array<{ name: string; content: string }>): Blob {
   u32(endView, 0, 0x06054b50); u16(endView, 4, 0); u16(endView, 6, 0);
   u16(endView, 8, files.length); u16(endView, 10, files.length);
   u32(endView, 12, centralSize); u32(endView, 16, offset); u16(endView, 20, 0);
-  return new Blob([...localParts, ...centralParts, end], {
+  const allParts = [...localParts, ...centralParts, end];
+  const totalLength = allParts.reduce((sum, part) => sum + part.length, 0);
+  const output = new Uint8Array(totalLength);
+  let cursor = 0;
+  for (const part of allParts) { output.set(part, cursor); cursor += part.length; }
+  return new Blob([output.buffer as ArrayBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   });
 }
