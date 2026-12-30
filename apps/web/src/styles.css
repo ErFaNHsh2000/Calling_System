@@ -1733,3 +1733,40 @@ button, input, select, textarea { font-family: inherit; }
     right:-10px;
   }
 }
+
+
+/* Report export actions */
+.admin-report-export-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.admin-report-export-actions button {
+  min-height:36px;
+  padding:7px 12px;
+  border:1px solid var(--admin-border,#33445b);
+  border-radius:9px;
+  color:var(--admin-text,#eaf2ff);
+  background:var(--surface-soft,rgba(100,150,210,.08));
+  font:inherit;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+}
+.admin-report-export-actions button:first-child {
+  color:#fff;
+  border-color:#1d4ed8;
+  background:#1d4ed8;
+}
+.admin-report-export-actions button:disabled { opacity:.55; cursor:wait; }
+.admin-report-export-actions .admin-report-page-label { margin-inline-start:4px; }
+:root[data-theme="light"] .admin-report-export-actions button:not(:first-child) {
+  color:var(--app-text);
+  background:#f1f5f9;
+}
+@media(max-width:650px) {
+  .admin-report-export-actions { width:100%; }
+  .admin-report-export-actions .admin-report-page-label { width:100%; margin-top:3px; }
+}
