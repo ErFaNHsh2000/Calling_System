@@ -390,6 +390,53 @@ router.post(
         return;
       }
 
+      // Release any ticket left in service at this point by a previous clinic day.
+      // The unique generated-column index uq_ticket_current_service_point spans
+      // every service day, so filtering the active-ticket check to today alone
+      // is not sufficient.
+      const [staleTickets] = await connection.execute<QueueTicketRow[]>(
+        `SELECT t.id, t.ticket_number, t.stage_ticket_number
+         FROM tickets t
+         JOIN service_days old_day ON old_day.id = t.service_day_id
+         WHERE old_day.service_date < ?
+           AND t.assigned_service_point_id = ?
+           AND t.status = 'in_service'
+         FOR UPDATE`,
+        [clinicDate(), servicePointId]
+      );
+
+      for (const staleTicket of staleTickets) {
+        await connection.execute<ResultSetHeader>(
+          `INSERT INTO ticket_events
+             (ticket_id, event_type, service_point_id, metadata)
+           VALUES (?, 'expired', ?, ?)`,
+          [
+            staleTicket.id,
+            servicePointId,
+            JSON.stringify({
+              reason: "previous_service_day_left_in_service",
+              ticketNumber: staleTicket.ticket_number,
+              stageTicketNumber: staleTicket.stage_ticket_number
+            })
+          ]
+        );
+      }
+
+      if (staleTickets.length > 0) {
+        const staleTicketIds = staleTickets.map((ticket) => ticket.id);
+        const placeholders = staleTicketIds.map(() => "?").join(", ");
+        await connection.execute(
+          `UPDATE tickets
+           SET status = 'expired',
+               completion_outcome = 'unspecified',
+               completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP(3)),
+               assigned_service_point_id = NULL,
+               version = version + 1
+           WHERE id IN (${placeholders}) AND status = 'in_service'`,
+          staleTicketIds
+        );
+      }
+
       const [activeTickets] = await connection.execute<QueueTicketRow[]>(
         `SELECT id, ticket_number, stage_ticket_number
          FROM tickets
