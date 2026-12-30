@@ -32,7 +32,7 @@ async function fileExists(path: string): Promise<boolean> {
 
 function isRateLimitError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /\\b429\\b|too many requests|rate.?limit/i.test(message);
+  return /429|too many requests|rate.?limit/i.test(message);
 }
 
 const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
