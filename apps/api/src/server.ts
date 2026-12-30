@@ -17,6 +17,7 @@ import { queueReadRouter } from "./queue/queue.read.routes.js";
 import { configureQueueEventPublisher } from "./realtime/queue-events.js";
 import { voiceRouter } from "./voice/voice.routes.js";
 import { startDailyServiceDayLifecycle } from "./queue/daily-service-day.lifecycle.js";
+import { reportsRouter } from "./reports/reports.routes.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -34,6 +35,7 @@ app.use("/api/queue", queueRouter);
 app.use("/api/queue", queueOperationsRouter);
 app.use("/api/queue", queueReadRouter);
 app.use("/api/voice", voiceRouter);
+app.use("/api/admin/reports", reportsRouter);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
