@@ -51,7 +51,7 @@ interface TicketListRow extends RowDataPacket {
 }
 interface CountRow extends RowDataPacket { total: number; }
 
-function buildFilters(query: z.infer<typeof querySchema>) {
+type ReportFilters = Pick<z.infer<typeof querySchema>, "fromDate" | "toDate" | "departmentId" | "servicePointId" | "status" | "ticketNumber">;\n\nfunction buildFilters(query: ReportFilters) {
   const clauses = ["1 = 1"];
   const params: Array<string | number> = [];
   if (query.fromDate) { clauses.push("sd.service_date >= ?"); params.push(query.fromDate); }
