@@ -6,7 +6,7 @@ import { authenticate, requireRoles } from "../auth/auth.middleware.js";
 
 const router = Router();
 
-const dateSchema = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional();
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional();
 const querySchema = z.object({
   fromDate: dateSchema,
   toDate: dateSchema,
