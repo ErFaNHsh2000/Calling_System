@@ -57,11 +57,8 @@ function PersianDatePicker({ label, value, onChange }: { label: string; value: s
   const monthLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     timeZone: "UTC", year: "numeric", month: "long"
   }).format(monthAnchor);
-  const firstOfMonth = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth(), 1, 12));
-  let firstDay = new Date(firstOfMonth);
-  for (let i = 0; i < 35 && getPersianDateParts(firstDay).day !== 1; i += 1) {
-    firstDay.setUTCDate(firstDay.getUTCDate() - 1);
-  }
+  const firstDay = new Date(monthAnchor);
+  firstDay.setUTCDate(firstDay.getUTCDate() - current.day + 1);
   const offset = (firstDay.getUTCDay() + 1) % 7;
   const gridStart = new Date(firstDay);
   gridStart.setUTCDate(gridStart.getUTCDate() - offset);
@@ -84,9 +81,9 @@ function PersianDatePicker({ label, value, onChange }: { label: string; value: s
       {open && (
         <div className="admin-persian-calendar" role="dialog" aria-label={`انتخاب ${label}`} dir="rtl">
           <div className="admin-persian-calendar-header">
-            <button type="button" aria-label="ماه قبل" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 15, 12)))}>‹</button>
+            <button type="button" aria-label="ماه قبل" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 15 - 32, 12)))}>‹</button>
             <strong>{monthLabel}</strong>
-            <button type="button" aria-label="ماه بعد" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 15, 12)))}>›</button>
+            <button type="button" aria-label="ماه بعد" onClick={() => setMonthAnchor((date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 15 + 32, 12)))}>›</button>
           </div>
           <div className="admin-persian-calendar-grid admin-persian-calendar-weekdays">
             {["ش", "ی", "د", "س", "چ", "پ", "ج"].map((day) => <span key={day}>{day}</span>)}
