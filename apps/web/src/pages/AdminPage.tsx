@@ -229,6 +229,8 @@ export default function AdminPage() {
   useEffect(() => {
     document.documentElement.dataset.theme = adminTheme;
     document.documentElement.style.colorScheme = adminTheme;
+    const appRoot = document.querySelector<HTMLElement>(".app-root");
+    if (appRoot) appRoot.dataset.theme = adminTheme;
     localStorage.setItem("calling-system-theme", adminTheme);
   }, [adminTheme]);
 
