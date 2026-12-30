@@ -72,12 +72,16 @@ function buildFilters(query: ReportFilters) {
 }
 
 router.get("/summary", authenticate, requireRoles("admin"), async (request, response) => {
-  const parsed = querySchema.omit({ page: true, pageSize: true, status: true, ticketNumber: true, servicePointId: true }).safeParse(request.query);
+  const parsed = querySchema.omit({ page: true, pageSize: true, status: true, ticketNumber: true }).safeParse(request.query);
   if (!parsed.success) {
     response.status(400).json({ error: "VALIDATION_ERROR", message: "فیلترهای گزارش معتبر نیستند." });
     return;
   }
   const query = { ...parsed.data };
+  if (query.fromDate && query.toDate && query.fromDate > query.toDate) {
+    response.status(400).json({ error: "INVALID_DATE_RANGE", message: "تاریخ شروع نباید بعد از تاریخ پایان باشد." });
+    return;
+  }
   const { where, params } = buildFilters(query);
   const [summaryRows] = await database.execute<SummaryRow[]>(
     `SELECT COUNT(*) AS total,
