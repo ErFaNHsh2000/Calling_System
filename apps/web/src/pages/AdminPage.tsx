@@ -18,6 +18,27 @@ type User = {
 };
 type UserDraft = { username: string; displayName: string; password: string; roleCode: string; servicePointIds: number[] };
 
+type ReportStatus = "waiting" | "in_service" | "completed" | "cancelled" | "expired";
+type ReportSummary = { total: number; waiting: number; inService: number; completed: number; cancelled: number; expired: number };
+type ReportDepartment = { departmentId: number; departmentName: string; total: number; waiting: number; inService: number; completed: number; cancelled: number; expired: number };
+type ReportTicket = { id: number; serviceDate: string; ticketNumber: number; stageTicketNumber: number; status: ReportStatus; completionOutcome: string | null; issuedAt: string; completedAt: string | null; departmentName: string; stageName: string; servicePointName: string | null };
+type ReportEvent = { id: number; eventType: string; createdAt: string; fromStageName: string | null; toStageName: string | null; servicePointName: string | null; actorName: string | null; metadata: Record<string, unknown> | null };
+type ReportTicketDetail = { ticket: ReportTicket; events: ReportEvent[] };
+
+function getClinicDate() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function formatReportDate(value: string | null | undefined) {
+  return value ? new Date(value).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" }) : "—";
+}
+function reportStatusLabel(status: ReportStatus) {
+  return ({ waiting: "در انتظار", in_service: "در حال خدمت", completed: "تکمیل‌شده", cancelled: "لغوشده", expired: "منقضی‌شده" })[status];
+}
+function reportEventLabel(type: string) {
+  return ({ issued: "صدور نوبت", called: "فراخوان", repeated: "تکرار فراخوان", stage_completed: "پایان مرحله", stage_referred: "ارجاع به مرحله بعد", no_show: "عدم مراجعه", rejected: "رد خدمت", completed: "تکمیل خدمت", cancelled: "لغو نوبت", expired: "انقضای نوبت", reassigned: "تغییر محل خدمت" } as Record<string, string>)[type] ?? type;
+}
+
+
 const NAV_ITEMS = [
   { id: "dashboard", label: "داشبورد", hint: "نمای کلی سیستم" },
   { id: "departments", label: "مدیریت بخش‌ها", hint: "بخش‌ها و مراحل خدمت" },
@@ -59,6 +80,24 @@ export default function AdminPage() {
   const [saving, setSaving] = useState(false);
   const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, string>>({});
   const [expandedDepartmentId, setExpandedDepartmentId] = useState<number | null>(null);
+
+  const [reportFromDate, setReportFromDate] = useState(getClinicDate);
+  const [reportToDate, setReportToDate] = useState(getClinicDate);
+  const [reportDepartmentId, setReportDepartmentId] = useState("");
+  const [reportServicePointId, setReportServicePointId] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
+  const [reportTicketNumber, setReportTicketNumber] = useState("");
+  const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
+  const [reportDepartments, setReportDepartments] = useState<ReportDepartment[]>([]);
+  const [reportTickets, setReportTickets] = useState<ReportTicket[]>([]);
+  const [reportPage, setReportPage] = useState(1);
+  const [reportTotalPages, setReportTotalPages] = useState(1);
+  const [reportTotal, setReportTotal] = useState(0);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [selectedReportTicket, setSelectedReportTicket] = useState<ReportTicketDetail | null>(null);
+  const [reportDetailLoading, setReportDetailLoading] = useState(false);
+
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
@@ -125,6 +164,10 @@ export default function AdminPage() {
         setError("نشست معتبر نیست. لطفاً دوباره وارد شوید.");
       });
   }, [token, request, loadDashboard]);
+
+  useEffect(() => {
+    if (token && activeSection === "reports") void loadReports(1);
+  }, [token, activeSection]);
 
   async function mutate(action: () => Promise<unknown>) {
     setSaving(true);
@@ -287,6 +330,56 @@ export default function AdminPage() {
   async function deleteServicePoint(point: ServicePoint) {
     if (!window.confirm(`محل خدمت «${point.name}» حذف شود؟ اگر سابقه نوبت داشته باشد، حذف انجام نمی‌شود.`)) return;
     await mutate(() => request(`/api/admin/departments/service-points/${point.id}`, "DELETE"));
+  }
+
+
+  function reportQuery(includeTableFilters: boolean) {
+    const params = new URLSearchParams();
+    if (reportFromDate) params.set("fromDate", reportFromDate);
+    if (reportToDate) params.set("toDate", reportToDate);
+    if (reportDepartmentId) params.set("departmentId", reportDepartmentId);
+    if (reportServicePointId) params.set("servicePointId", reportServicePointId);
+    if (includeTableFilters && reportStatus) params.set("status", reportStatus);
+    if (includeTableFilters && reportTicketNumber) params.set("ticketNumber", reportTicketNumber);
+    return params.toString();
+  }
+
+  async function loadReports(page = 1) {
+    setReportLoading(true);
+    setReportError("");
+    try {
+      const query = reportQuery(false);
+      const tableQuery = new URLSearchParams(reportQuery(true));
+      tableQuery.set("page", String(page));
+      tableQuery.set("pageSize", "25");
+      const [summaryData, ticketData] = await Promise.all([
+        request(`/api/admin/reports/summary?${query}`),
+        request(`/api/admin/reports/tickets?${tableQuery.toString()}`)
+      ]);
+      setReportSummary(summaryData.summary ?? null);
+      setReportDepartments(summaryData.departments ?? []);
+      setReportTickets(ticketData.tickets ?? []);
+      setReportPage(ticketData.pagination?.page ?? 1);
+      setReportTotalPages(Math.max(1, ticketData.pagination?.totalPages ?? 1));
+      setReportTotal(ticketData.pagination?.total ?? 0);
+    } catch (reason) {
+      setReportError(reason instanceof Error ? reason.message : "دریافت گزارش‌ها ناموفق بود.");
+    } finally {
+      setReportLoading(false);
+    }
+  }
+
+  async function openReportTicket(ticketId: number) {
+    setReportDetailLoading(true);
+    setReportError("");
+    try {
+      const data = await request(`/api/admin/reports/tickets/${ticketId}`);
+      setSelectedReportTicket(data as ReportTicketDetail);
+    } catch (reason) {
+      setReportError(reason instanceof Error ? reason.message : "دریافت جزئیات نوبت ناموفق بود.");
+    } finally {
+      setReportDetailLoading(false);
+    }
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -481,7 +574,7 @@ export default function AdminPage() {
             >
               <span className="admin-nav-index">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.label}</span>
-              {!["dashboard", "departments", "service-points", "users", "display"].includes(item.id) && <small>به‌زودی</small>}
+              {!["dashboard", "departments", "service-points", "users", "display", "reports"].includes(item.id) && <small>به‌زودی</small>}
             </button>
           ))}
         </nav>
@@ -719,6 +812,77 @@ export default function AdminPage() {
                 {!displaySlides.length && <p className="admin-empty">هنوز تصویری برای اسلایدر بارگذاری نشده است.</p>}
               </div>
             </section>
+          </div>
+
+        ) : activeSection === "reports" ? (
+          <div className="admin-management-page admin-reports-page">
+            {reportError && <div className="admin-error" role="alert">{reportError}</div>}
+            <section className="admin-panel-card admin-report-filters">
+              <div className="admin-section-title"><div><h2>فیلتر گزارش‌ها</h2><p>بازه زمانی و محدوده موردنظر را انتخاب کنید.</p></div><button type="button" onClick={() => void loadReports(1)} disabled={reportLoading}>{reportLoading ? "در حال دریافت..." : "اعمال فیلترها"}</button></div>
+              <div className="admin-report-filter-grid">
+                <label>از تاریخ<input type="date" value={reportFromDate} onChange={(e) => setReportFromDate(e.target.value)} /></label>
+                <label>تا تاریخ<input type="date" value={reportToDate} onChange={(e) => setReportToDate(e.target.value)} /></label>
+                <label>بخش درمانگاه<select value={reportDepartmentId} onChange={(e) => { setReportDepartmentId(e.target.value); setReportServicePointId(""); }}><option value="">همه بخش‌ها</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>محل خدمت<select value={reportServicePointId} onChange={(e) => setReportServicePointId(e.target.value)}><option value="">همه محل‌ها</option>{servicePointOptions.filter((point) => !reportDepartmentId || departments.find((d) => d.id === Number(reportDepartmentId))?.stages.some((stage) => stage.servicePoints.some((sp) => sp.id === point.id))).map((point) => <option key={point.id} value={point.id}>{point.departmentName} · {point.name}</option>)}</select></label>
+                <label>وضعیت نوبت<select value={reportStatus} onChange={(e) => setReportStatus(e.target.value)}><option value="">همه وضعیت‌ها</option><option value="waiting">در انتظار</option><option value="in_service">در حال خدمت</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option><option value="expired">منقضی‌شده</option></select></label>
+                <label>شماره نوبت<input type="number" min="1" inputMode="numeric" placeholder="مثلاً ۱۲" value={reportTicketNumber} onChange={(e) => setReportTicketNumber(e.target.value)} /></label>
+              </div>
+            </section>
+
+            <div className="admin-report-stat-grid">
+              <article className="admin-stat-card"><span className="admin-stat-icon">ن</span><small>کل نوبت‌ها</small><strong>{reportSummary ? reportSummary.total.toLocaleString("fa-IR") : "—"}</strong><em>در بازه انتخاب‌شده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">✓</span><small>تکمیل‌شده</small><strong>{reportSummary ? reportSummary.completed.toLocaleString("fa-IR") : "—"}</strong><em>خدمت انجام‌شده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">×</span><small>لغوشده</small><strong>{reportSummary ? reportSummary.cancelled.toLocaleString("fa-IR") : "—"}</strong><em>لغو ثبت‌شده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">⌛</span><small>منقضی‌شده</small><strong>{reportSummary ? reportSummary.expired.toLocaleString("fa-IR") : "—"}</strong><em>بسته‌شده در پایان روز</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">…</span><small>در انتظار</small><strong>{reportSummary ? reportSummary.waiting.toLocaleString("fa-IR") : "—"}</strong><em>هنوز فراخوان نشده</em></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon">↗</span><small>در حال خدمت</small><strong>{reportSummary ? reportSummary.inService.toLocaleString("fa-IR") : "—"}</strong><em>در محل خدمت</em></article>
+            </div>
+
+            <section className="admin-panel-card">
+              <div className="admin-section-title"><div><h2>عملکرد بخش‌ها</h2><p>تفکیک وضعیت نوبت‌ها در هر بخش</p></div></div>
+              <div className="admin-report-table-wrap">
+                <table className="admin-report-table">
+                  <thead><tr><th>بخش</th><th>کل</th><th>تکمیل</th><th>لغو</th><th>انقضا</th><th>در انتظار</th><th>در حال خدمت</th></tr></thead>
+                  <tbody>{reportDepartments.map((item) => <tr key={item.departmentId}><td>{item.departmentName}</td><td>{item.total.toLocaleString("fa-IR")}</td><td>{item.completed.toLocaleString("fa-IR")}</td><td>{item.cancelled.toLocaleString("fa-IR")}</td><td>{item.expired.toLocaleString("fa-IR")}</td><td>{item.waiting.toLocaleString("fa-IR")}</td><td>{item.inService.toLocaleString("fa-IR")}</td></tr>)}
+                  {!reportDepartments.length && <tr><td colSpan={7} className="admin-report-empty">{reportLoading ? "در حال دریافت اطلاعات..." : "برای این فیلترها گزارشی ثبت نشده است."}</td>}</tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="admin-panel-card">
+              <div className="admin-section-title"><div><h2>سوابق نوبت‌ها</h2><p>{reportTotal.toLocaleString("fa-IR")} رکورد مطابق فیلترها</p></div><span className="admin-report-page-label">صفحه {reportPage.toLocaleString("fa-IR")} از {reportTotalPages.toLocaleString("fa-IR")}</span></div>
+              <div className="admin-report-table-wrap">
+                <table className="admin-report-table admin-ticket-table">
+                  <thead><tr><th>تاریخ</th><th>شماره</th><th>بخش</th><th>مرحله فعلی</th><th>محل خدمت</th><th>زمان صدور</th><th>وضعیت</th><th>جزئیات</th></tr></thead>
+                  <tbody>{reportTickets.map((ticket) => <tr key={ticket.id}>
+                    <td>{new Date(`${ticket.serviceDate}T12:00:00`).toLocaleDateString("fa-IR")}</td>
+                    <td><strong>{ticket.ticketNumber.toLocaleString("fa-IR")}</strong></td>
+                    <td>{ticket.departmentName}</td><td>{ticket.stageName}</td><td>{ticket.servicePointName ?? "—"}</td><td>{formatReportDate(ticket.issuedAt)}</td>
+                    <td><span className={`admin-report-status status-${ticket.status}`}>{reportStatusLabel(ticket.status)}</span></td>
+                    <td><button type="button" className="admin-report-detail-button" onClick={() => void openReportTicket(ticket.id)}>مشاهده</button></td>
+                  </tr>)}
+                  {!reportTickets.length && <tr><td colSpan={8} className="admin-report-empty">{reportLoading ? "در حال دریافت سوابق..." : "نوبتی با این مشخصات پیدا نشد."}</td>}</tbody>
+                </table>
+              </div>
+              <div className="admin-report-pagination"><button type="button" onClick={() => void loadReports(reportPage - 1)} disabled={reportLoading || reportPage <= 1}>صفحه قبل</button><span>{reportPage.toLocaleString("fa-IR")} / {reportTotalPages.toLocaleString("fa-IR")}</span><button type="button" onClick={() => void loadReports(reportPage + 1)} disabled={reportLoading || reportPage >= reportTotalPages}>صفحه بعد</button></div>
+            </section>
+
+            {selectedReportTicket && (
+              <div className="admin-report-modal-backdrop" role="presentation" onClick={() => setSelectedReportTicket(null)}>
+                <section className="admin-report-detail-modal" role="dialog" aria-modal="true" aria-label="جزئیات نوبت" onClick={(e) => e.stopPropagation()}>
+                  <div className="admin-section-title"><div><h2>جزئیات نوبت {selectedReportTicket.ticket.ticketNumber.toLocaleString("fa-IR")}</h2><p>{selectedReportTicket.ticket.departmentName} · {selectedReportTicket.ticket.serviceDate}</p></div><button type="button" onClick={() => setSelectedReportTicket(null)}>بستن</button></div>
+                  <div className="admin-report-detail-grid">
+                    <div><small>وضعیت</small><strong>{reportStatusLabel(selectedReportTicket.ticket.status)}</strong></div>
+                    <div><small>زمان صدور</small><strong>{formatReportDate(selectedReportTicket.ticket.issuedAt)}</strong></div>
+                    <div><small>زمان پایان</small><strong>{formatReportDate(selectedReportTicket.ticket.completedAt)}</strong></div>
+                    <div><small>آخرین محل خدمت</small><strong>{selectedReportTicket.ticket.servicePointName ?? "—"}</strong></div>
+                  </div>
+                  <h3>تاریخچه عملیات</h3>
+                  <ol className="admin-report-timeline">{selectedReportTicket.events.map((event) => <li key={event.id}><span className="admin-report-timeline-dot" /><div><strong>{reportEventLabel(event.eventType)}</strong><small>{formatReportDate(event.createdAt)}</small><p>{[event.servicePointName, event.fromStageName && event.toStageName ? `${event.fromStageName} ← ${event.toStageName}` : event.toStageName ?? event.fromStageName, event.actorName].filter(Boolean).join(" · ") || "—"}</p></div></li>)}</ol>
+                  {reportDetailLoading && <p className="admin-empty">در حال دریافت جزئیات...</p>}
+                </section>
+              </div>
+            )}
           </div>
         ) : activeSection === "users" ? (
           <div className="admin-management-page">
