@@ -221,9 +221,9 @@ export default function AdminPage() {
   }, [request, token]);
 
   useEffect(() => {
-    const globalThemeButton = document.querySelector<HTMLButtonElement>(".app-root > .theme-toggle");
-    if (globalThemeButton) globalThemeButton.hidden = true;
-    return () => { if (globalThemeButton) globalThemeButton.hidden = false; };
+    const appRoot = document.querySelector<HTMLElement>(".app-root");
+    appRoot?.classList.add("admin-workspace");
+    return () => { appRoot?.classList.remove("admin-workspace"); };
   }, []);
 
   useEffect(() => {
