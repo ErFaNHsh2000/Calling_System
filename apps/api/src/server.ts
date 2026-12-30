@@ -16,6 +16,7 @@ import { queueOperationsRouter } from "./queue/queue.operations.routes.js";
 import { queueReadRouter } from "./queue/queue.read.routes.js";
 import { configureQueueEventPublisher } from "./realtime/queue-events.js";
 import { voiceRouter } from "./voice/voice.routes.js";
+import { startDailyServiceDayLifecycle } from "./queue/daily-service-day.lifecycle.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -78,12 +79,15 @@ io.on("connection", (socket) => {
   });
 });
 
+const stopDailyServiceDayLifecycle = startDailyServiceDayLifecycle();
+
 server.listen(env.PORT, "0.0.0.0", () => {
   console.log(`Calling System API listening on http://0.0.0.0:${env.PORT}`);
 });
 
 async function shutdown(signal: string) {
   console.log(`${signal} received. Shutting down Calling System API...`);
+  stopDailyServiceDayLifecycle();
   io.close(() => {
     void database.end().then(() => process.exit(0));
   });
