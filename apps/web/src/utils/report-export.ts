@@ -226,23 +226,39 @@ export function downloadReportWorkbook(data: ReportExportData, filenameDate: str
     ])
   ];
 
-  const departmentHeaderRow = 14;
+  const filterStartRow = 4;
+  const filterEndRow = filterStartRow + filters.length;
+  const summarySectionRow = filterEndRow + 1;
+  const kpiHeaderRow = summarySectionRow + 1;
+  const firstKpiRow = kpiHeaderRow + 1;
+  const departmentSectionRow = firstKpiRow + 5;
+  const departmentHeaderRow = departmentSectionRow + 1;
   const summaryOptions: WorksheetOptions = {
     freezeRows: departmentHeaderRow + 1,
-    mergeCells: ["A1:I1", "A2:I2", "A4:I4", "A7:D7", "A14:I14"],
+    headerRow: departmentHeaderRow,
+    autoFilter: true,
+    mergeCells: [
+      "A1:I1", "A2:I2", "A4:I4",
+      `A${summarySectionRow + 1}:D${summarySectionRow + 1}`,
+      `A${departmentSectionRow + 1}:I${departmentSectionRow + 1}`
+    ],
     rowHeights: {
-      0: 34, 1: 25, 2: 25, 3: 25, 6: 29, 7: 25,
-      8: 32, 9: 30, 10: 30, 11: 30, 13: 29, 14: 34
+      0: 36, 1: 25, 2: 25, 3: 27,
+      [summarySectionRow]: 30,
+      [kpiHeaderRow]: 29,
+      [firstKpiRow]: 31, [firstKpiRow + 1]: 31,
+      [firstKpiRow + 2]: 31, [firstKpiRow + 3]: 31,
+      [departmentSectionRow]: 30, [departmentHeaderRow]: 36
     },
     styleForCell: (row, col) => {
       if (row === 0) return 1;
       if (row === 1) return 2;
       if (row === 2) return col === 0 ? 3 : 4;
       if (row === 3) return 5;
-      if (row >= 4 && row < 4 + filters.length) return 6;
-      if (row === 6 || row === 13) return 7;
-      if (row === 7 || row === departmentHeaderRow) return 8;
-      if (row >= 8 && row <= 11) return col % 2 === 0 ? 9 : 10;
+      if (row >= filterStartRow && row < filterEndRow) return 6;
+      if (row === summarySectionRow || row === departmentSectionRow) return 7;
+      if (row === kpiHeaderRow || row === departmentHeaderRow) return 8;
+      if (row >= firstKpiRow && row < firstKpiRow + 4) return col % 2 === 0 ? 9 : 10;
       if (row > departmentHeaderRow) return row % 2 === 0 ? 11 : 12;
       return 0;
     }
