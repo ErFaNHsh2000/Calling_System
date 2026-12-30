@@ -848,7 +848,7 @@ export default function AdminPage() {
                 <table className="admin-report-table">
                   <thead><tr><th>بخش</th><th>کل</th><th>تکمیل</th><th>عدم مراجعه</th><th>رد خدمت</th><th>لغو</th><th>انقضا</th><th>در انتظار</th><th>در حال خدمت</th></tr></thead>
                   <tbody>{reportDepartments.map((item) => <tr key={item.departmentId}><td>{item.departmentName}</td><td>{item.total.toLocaleString("fa-IR")}</td><td>{item.completed.toLocaleString("fa-IR")}</td><td>{item.noShow.toLocaleString("fa-IR")}</td><td>{item.rejected.toLocaleString("fa-IR")}</td><td>{item.cancelled.toLocaleString("fa-IR")}</td><td>{item.expired.toLocaleString("fa-IR")}</td><td>{item.waiting.toLocaleString("fa-IR")}</td><td>{item.inService.toLocaleString("fa-IR")}</td></tr>)}
-                  {!reportDepartments.length && <tr><td colSpan={9} className="admin-report-empty">{reportLoading ? "در حال دریافت اطلاعات..." : "برای این فیلترها گزارشی ثبت نشده است."}</td>}</tbody>
+                  {!reportDepartments.length && <tr><td colSpan={9} className="admin-report-empty">{reportLoading ? "در حال دریافت اطلاعات..." : "برای این فیلترها گزارشی ثبت نشده است."}</td></tr>}</tbody>
                 </table>
               </div>
             </section>
