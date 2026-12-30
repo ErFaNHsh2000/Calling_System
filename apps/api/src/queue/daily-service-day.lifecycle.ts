@@ -41,7 +41,7 @@ async function closePreviousServiceDay(serviceDayId: number, currentDate: string
     await connection.beginTransaction();
 
     const [dayRows] = await connection.execute<ServiceDayRow[]>(
-      `SELECT id, service_date, status
+      `SELECT id, DATE_FORMAT(service_date, '%Y-%m-%d') AS service_date, status
        FROM service_days
        WHERE id = ?
        FOR UPDATE`,
