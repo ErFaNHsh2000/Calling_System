@@ -516,6 +516,7 @@ export default function AdminPage() {
     const filters = reportExportFilters().map((item) => `<span>${escapeHtml(item)}</span>`).join("");
     const generatedAt = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "long", timeStyle: "short" }).format(new Date());
     return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش سوابق نوبت‌ها</title>
+      <base href="${window.location.origin}/">
       <style>
         @font-face{font-family:ClinicIranSans;src:url('/fonts/IRANSansXFaNum-Regular.ttf') format('truetype');font-weight:400}
         @font-face{font-family:ClinicIranSans;src:url('/fonts/IRANSansXFaNum-Bold.ttf') format('truetype');font-weight:700}
